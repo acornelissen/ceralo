@@ -109,6 +109,19 @@ describe("text box edits from different controls", () => {
     expect(model().origin.x).toBeCloseTo(172);
   });
 
+  it("keeps uncommitted text when a drag starts while still typing", () => {
+    // The grip's pointerdown is default-prevented, so focus stays in the textarea
+    // and no blur fires before the drag commits (engine-dependent otherwise).
+    const { container, model } = mount();
+    const input = textBoxInput(container);
+    input.focus();
+    input.value = "Typed, not blurred";
+    drag(container, ".text-box-grip", 100, 40);
+
+    expect(model().text).toBe("Typed, not blurred");
+    expect(model().origin.x).toBeCloseTo(172);
+  });
+
   it("keeps typed text and formatting when the box is resized afterwards", () => {
     const { container, model } = mount();
     type(container, "Hello");

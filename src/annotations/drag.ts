@@ -1,3 +1,4 @@
+import { commitPendingEdit } from "../app/pendingEdit";
 import { screenPoint, type ScreenPoint } from "../model/geometry";
 
 // Pointer-drag plumbing shared by every annotation handle (text box move/resize,
@@ -20,6 +21,9 @@ export function onHandleDrag(
 ): void {
   handle.addEventListener("pointerdown", (event) => {
     event.preventDefault();
+    // preventDefault keeps focus where it was, so a text box being typed in
+    // would not blur (and commit) before the drag does. Commit it now.
+    commitPendingEdit(handle.ownerDocument, handle.ownerDocument.body);
     onStart();
     const startX = event.clientX;
     const startY = event.clientY;

@@ -267,6 +267,9 @@ function emptySearch(): SearchState {
 
 /** Apply a model edit and record it for undo. The model is the present snapshot. */
 function applyEdit(viewer: Viewer, next: DocumentModel): void {
+  if (next === viewer.model) {
+    return; // a no-op edit (e.g. its annotation is gone): no history entry
+  }
   viewer.model = next;
   viewer.history = viewer.history ? record(viewer.history, next) : createHistory(next);
   // Every commit routes through here, including those that don't re-render
@@ -2227,6 +2230,7 @@ window.addEventListener("DOMContentLoaded", () => {
     if (zoom.active) {
       return;
     }
+    commitPendingEdit(document, viewer.mount); // the zoom re-renders the editor away
     zoom.active = true;
     zoom.base = viewer.scale;
     zoom.target = viewer.scale;
@@ -2355,7 +2359,11 @@ window.addEventListener("DOMContentLoaded", () => {
       return;
     }
     event.preventDefault();
-    commitPendingEdit(document);
+    const edited = commitPendingEdit(document, viewer.mount);
+    // Save and print don't re-render, so hand focus back to the edited control.
+    if (edited && (action === "save" || action === "save-as" || action === "print")) {
+      edited.focus();
+    }
     switch (action) {
       case "open":
         run(() => openUserPdf(viewer), "open that PDF");
