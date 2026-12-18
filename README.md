@@ -9,13 +9,13 @@ no accounts, no cloud, no telemetry.
 
 ## Status
 
-Active development; latest release 1.0.2. Working today: AcroForm filling; formatted
+Active development; latest release 1.1.0. Working today: AcroForm filling; formatted
 free-text annotations with bold/italic/colour/alignment and a sans/serif/mono font
 choice; text markup (highlight, underline, strikethrough); sticky-note comments; shapes
 (rectangle, ellipse, line, arrow, with an optional fill); freehand ink; and drawn or
 imported signatures, with reuse and a saved-signature manager. Plus selectable text with
 copy; find-in-document; a custom right-click menu; keyboard move/resize of annotations
-with snapping; undo/redo; and flatten-on-export. Binary signing and notarization are the
+with snapping; undo/redo; printing; and flatten-on-export. Binary signing and notarization are the
 main remaining gap. See the build plan in the [beads](https://github.com/gastownhall/beads)
 tracker under `.beads/` (`bd ready` to list available work), the [changelog](CHANGELOG.md)
 for release history, and [KNOWN_ISSUES.md](KNOWN_ISSUES.md) for current limitations.

@@ -5,6 +5,36 @@ All notable changes to Ceralo are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-18
+
+### Added
+
+- Print: a **Print** button and the Cmd/Ctrl+P shortcut send the current
+  document — with your form fills, text, and annotations flattened in — to the
+  operating system's print dialog. The temporary file handed to the printer is
+  created fresh (never reusing an existing path) and, on macOS and Linux, is
+  readable only by you.
+
+### Fixed
+
+- Text typed into a text box could disappear when the box was then dragged,
+  resized, nudged with the arrow keys or restyled from the formatting toolbar.
+  Sticky-note comments could likewise be lost when the pin was moved.
+- Text you were still typing in a text box or sticky note is now kept when you
+  save, print or zoom (by shortcut or pinch) or start dragging the box. Undo
+  reverts that typing as one step, and Redo brings it back.
+- Nudging a signature, shape or drawing with the arrow keys and then dragging
+  or resizing it no longer snaps it back to where it was.
+- Edits made while a save was still being written were marked as saved without
+  reaching the file, so closing the window could discard them without asking.
+  The document now stays marked as unsaved until those edits are saved too.
+
+### Security
+
+- Updated PDF.js (pdfjs-dist) to 6.5. Versions before 6.2.108 could run
+  arbitrary JavaScript when opening a malicious PDF
+  ([GHSA-hq66-cqwq-w95j](https://github.com/advisories/GHSA-hq66-cqwq-w95j)).
+
 ## [1.0.2] - 2026-06-25
 
 No user-facing changes. Documentation and CI maintenance only.
@@ -159,6 +189,7 @@ Initial release — the walking skeleton through milestone M5.
 - Native file I/O via Rust commands (open, save, save as) with a path-grant
   allowlist.
 
+[1.1.0]: https://github.com/acornelissen/ceralo/compare/v1.0.2...v1.1.0
 [1.0.2]: https://github.com/acornelissen/ceralo/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/acornelissen/ceralo/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/acornelissen/ceralo/compare/v0.4.2...v1.0.0
