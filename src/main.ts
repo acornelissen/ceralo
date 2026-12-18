@@ -2097,6 +2097,15 @@ function blockedByEncryption(viewer: Viewer): boolean {
   return false;
 }
 
+/** Confirm a save; say so if edits made while it was writing still need one. */
+function notifySaved(viewer: Viewer): void {
+  if (viewer.model?.dirty) {
+    notify(viewer, "Saved. Your latest edits aren't saved yet.", "info");
+  } else {
+    notify(viewer, "Saved.", "success");
+  }
+}
+
 async function save(viewer: Viewer): Promise<void> {
   if (!viewer.model || blockedByEncryption(viewer)) {
     return;
@@ -2110,7 +2119,7 @@ async function save(viewer: Viewer): Promise<void> {
   await invoke("save_pdf", { path: viewer.path, bytes: Array.from(bytes) });
   markViewerSaved(viewer, written);
   updateSaveDirty(viewer);
-  notify(viewer, "Saved.", "success");
+  notifySaved(viewer);
 }
 
 async function saveAs(viewer: Viewer): Promise<void> {
@@ -2126,7 +2135,7 @@ async function saveAs(viewer: Viewer): Promise<void> {
   viewer.path = path;
   markViewerSaved(viewer, written);
   updateSaveDirty(viewer);
-  notify(viewer, "Saved.", "success");
+  notifySaved(viewer);
 }
 
 window.addEventListener("DOMContentLoaded", () => {
