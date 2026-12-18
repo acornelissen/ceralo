@@ -208,8 +208,14 @@ export function addAnnotation(model: DocumentModel, draft: NewAnnotation): Docum
   });
 }
 
-/** Replace the annotation with the same id; returns a new, dirty model. */
+/**
+ * Replace the annotation with the same id; returns a new, dirty model. If no
+ * annotation has that id (it was removed meanwhile), returns `model` unchanged.
+ */
 export function updateAnnotation(model: DocumentModel, annotation: Annotation): DocumentModel {
+  if (!model.annotations.some((existing) => existing.id === annotation.id)) {
+    return model; // nothing to update: unchanged, so callers can skip recording it
+  }
   const annotations = model.annotations.map((existing) =>
     existing.id === annotation.id ? annotation : existing,
   );

@@ -152,6 +152,16 @@ describe("annotation mutations", () => {
     expect(updated.annotations[0]?.id).toBe(existing.id);
   });
 
+  it("returns the same model when updating an annotation that no longer exists", () => {
+    // e.g. a drag released after Undo removed its annotation: no edit, no history.
+    const added = addAnnotation(createModel(bytes), draft);
+    const existing = added.annotations[0];
+    if (existing?.kind !== "text") {
+      throw new Error("expected a text annotation");
+    }
+    expect(updateAnnotation(added, { ...existing, id: "gone", text: "x" })).toBe(added);
+  });
+
   it("removes an annotation by id", () => {
     const added = addAnnotation(createModel(bytes), draft);
     const id = added.annotations[0]?.id ?? "";
