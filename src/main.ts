@@ -42,6 +42,7 @@ import {
   undo,
   type History,
 } from "./model/history";
+import { commitPendingEdit } from "./app/pendingEdit";
 import { detectPlatform, matchShortcut } from "./app/shortcuts";
 import {
   buildMenuItems,
@@ -2352,6 +2353,7 @@ window.addEventListener("DOMContentLoaded", () => {
       return;
     }
     event.preventDefault();
+    commitPendingEdit(document);
     switch (action) {
       case "open":
         run(() => openUserPdf(viewer), "open that PDF");
