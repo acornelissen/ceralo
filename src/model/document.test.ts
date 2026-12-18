@@ -3,6 +3,7 @@ import {
   addAnnotation,
   createModel,
   markSaved,
+  markWrittenSaved,
   removeAnnotation,
   setFieldValue,
   updateAnnotation,
@@ -73,6 +74,24 @@ describe("markSaved", () => {
     const saved = markSaved(edited);
     expect(saved.dirty).toBe(false);
     expect(edited.dirty).toBe(true);
+  });
+});
+
+describe("markWrittenSaved", () => {
+  const bytes = new Uint8Array([0x25, 0x50, 0x44, 0x46]);
+
+  it("marks the model saved when it is the one that was written", () => {
+    const written = setFieldValue(createModel(bytes), "name", "Ada");
+    expect(markWrittenSaved(written, written).dirty).toBe(false);
+  });
+
+  it("keeps the model dirty when it changed while the save was running", () => {
+    // e.g. typing in a form field after Cmd+S, before the write finished
+    const written = setFieldValue(createModel(bytes), "name", "Ada");
+    const current = setFieldValue(written, "name", "Ada L");
+    const result = markWrittenSaved(current, written);
+    expect(result).toBe(current);
+    expect(result.dirty).toBe(true);
   });
 });
 

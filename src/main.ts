@@ -20,7 +20,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { PDFDocumentProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
 import {
   createModel,
-  markSaved,
+  markWrittenSaved,
   setFieldValue,
   removeAnnotation,
   updateAnnotation,
@@ -1952,11 +1952,15 @@ function bindSignatureDialog(
 }
 
 /** Mark the document saved (dirty=false) without adding an undo step. */
-function markViewerSaved(viewer: Viewer): void {
+function markViewerSaved(viewer: Viewer, written: DocumentModel): void {
   if (!viewer.model) {
     return;
   }
-  viewer.model = markSaved(viewer.model);
+  const next = markWrittenSaved(viewer.model, written);
+  if (next === viewer.model) {
+    return; // edited during the save: those edits aren't on disk, stay dirty
+  }
+  viewer.model = next;
   if (viewer.history) {
     viewer.history = replacePresent(viewer.history, viewer.model);
   }
@@ -2101,9 +2105,10 @@ async function save(viewer: Viewer): Promise<void> {
     await saveAs(viewer);
     return;
   }
-  const bytes = await projectBytes(viewer.model);
+  const written = viewer.model;
+  const bytes = await projectBytes(written);
   await invoke("save_pdf", { path: viewer.path, bytes: Array.from(bytes) });
-  markViewerSaved(viewer);
+  markViewerSaved(viewer, written);
   updateSaveDirty(viewer);
   notify(viewer, "Saved.", "success");
 }
@@ -2112,13 +2117,14 @@ async function saveAs(viewer: Viewer): Promise<void> {
   if (!viewer.model || blockedByEncryption(viewer)) {
     return;
   }
-  const bytes = await projectBytes(viewer.model);
+  const written = viewer.model;
+  const bytes = await projectBytes(written);
   const path = await invoke<string | null>("save_pdf_as", { bytes: Array.from(bytes) });
   if (!path) {
     return; // user cancelled the dialog
   }
   viewer.path = path;
-  markViewerSaved(viewer);
+  markViewerSaved(viewer, written);
   updateSaveDirty(viewer);
   notify(viewer, "Saved.", "success");
 }

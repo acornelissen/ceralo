@@ -167,6 +167,15 @@ export function markSaved(model: DocumentModel): DocumentModel {
  * Populate page geometry on load. This is not a user edit, so the dirty flag is
  * left unchanged; the input model is not touched.
  */
+/**
+ * Mark `current` saved after `written` reached disk. If the model changed while
+ * the write was running, those edits are not on disk, so `current` is returned
+ * unchanged and stays dirty.
+ */
+export function markWrittenSaved(current: DocumentModel, written: DocumentModel): DocumentModel {
+  return current === written ? markSaved(current) : current;
+}
+
 export function withPages(model: DocumentModel, pages: readonly PageGeometry[]): DocumentModel {
   return freezeModel({ ...model, pages: [...pages] });
 }
