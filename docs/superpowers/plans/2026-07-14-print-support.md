@@ -407,15 +407,7 @@ In `src/app/shortcuts.ts`, add `"print"` to the `ShortcutAction` union:
 
 ```ts
 export type ShortcutAction =
-  | "open"
-  | "save"
-  | "save-as"
-  | "print"
-  | "undo"
-  | "redo"
-  | "zoom-in"
-  | "zoom-out"
-  | "zoom-reset";
+  "open" | "save" | "save-as" | "print" | "undo" | "redo" | "zoom-in" | "zoom-out" | "zoom-reset";
 ```
 
 And add a case in `matchShortcut`'s `switch` (after the `"s"` case):

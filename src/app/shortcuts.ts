@@ -3,15 +3,7 @@
 // to the corresponding viewer action.
 
 export type ShortcutAction =
-  | "open"
-  | "save"
-  | "save-as"
-  | "print"
-  | "undo"
-  | "redo"
-  | "zoom-in"
-  | "zoom-out"
-  | "zoom-reset";
+  "open" | "save" | "save-as" | "print" | "undo" | "redo" | "zoom-in" | "zoom-out" | "zoom-reset";
 
 export type Platform = "mac" | "other";
 

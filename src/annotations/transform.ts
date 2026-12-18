@@ -118,8 +118,7 @@ export function resizeTextBox(
 
 /** A keyboard nudge resolved to a move (screen pixels) or resize (user points). */
 export type Nudge =
-  | { kind: "move"; dxScreen: number; dyScreen: number }
-  | { kind: "resize"; dw: number; dh: number };
+  { kind: "move"; dxScreen: number; dyScreen: number } | { kind: "resize"; dw: number; dh: number };
 
 /** The arrow keys, as screen-space unit directions (y grows downward). */
 const ARROW_DIRECTIONS: Record<string, readonly [number, number]> = {
