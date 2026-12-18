@@ -122,7 +122,7 @@ function reposition(
  */
 export function bindInkDrag(
   container: HTMLElement,
-  ink: Ink,
+  latest: () => Ink,
   page: PageGeometry,
   viewport: Viewport,
   onMove: (updated: Ink) => void,
@@ -139,7 +139,7 @@ export function bindInkDrag(
     },
     (from, to) => {
       container.style.transform = "";
-      onMove(moveInk(ink, from, to, page, viewport));
+      onMove(moveInk(latest(), from, to, page, viewport));
     },
   );
 }
@@ -151,20 +151,19 @@ export function bindInkDrag(
  */
 export function bindInkKeyboard(
   container: HTMLElement,
-  ink: Ink,
+  latest: () => Ink,
   page: PageGeometry,
   viewport: Viewport,
   onChange: (updated: Ink) => void,
 ): void {
-  let current = ink;
   container.addEventListener("keydown", (event) => {
     const nudge = nudgeFromKey(event, viewport.scale);
     if (!nudge || nudge.kind !== "move") {
       return;
     }
     event.preventDefault();
-    current = moveInk(
-      current,
+    const current = moveInk(
+      latest(),
       screenPoint(0, 0),
       screenPoint(nudge.dxScreen, nudge.dyScreen),
       page,

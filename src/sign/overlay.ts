@@ -95,11 +95,11 @@ export function bindStampDelete(
 /** Wire the move grip so dragging it repositions the stamp (origin in user space). */
 export function bindStampDrag(
   container: HTMLElement,
-  stamp: SignatureStamp,
+  latest: () => SignatureStamp,
   page: PageGeometry,
   viewport: Viewport,
   onMove: (updated: SignatureStamp) => void,
-  siblings?: readonly SnapBox[],
+  siblings?: () => readonly SnapBox[],
 ): void {
   const grip = container.querySelector<HTMLElement>(".stamp-grip");
   if (!grip) {
@@ -118,10 +118,10 @@ export function bindStampDrag(
       container.style.top = `${top + dy}px`;
     },
     (from, to, event) => {
-      let moved = moveStamp(stamp, from, to, page, viewport);
+      let moved = moveStamp(latest(), from, to, page, viewport);
       // Snap to the grid/neighbours unless the user holds Alt for fine control.
       if (siblings && !event.altKey) {
-        moved = snapMovedStamp(moved, siblings);
+        moved = snapMovedStamp(moved, siblings());
       }
       onMove(moved);
     },
@@ -135,21 +135,23 @@ export function bindStampDrag(
  */
 export function bindStampScale(
   container: HTMLElement,
-  stamp: SignatureStamp,
+  latest: () => SignatureStamp,
   page: PageGeometry,
   viewport: Viewport,
   onScale: (updated: SignatureStamp) => void,
-  siblings?: readonly SnapBox[],
+  siblings?: () => readonly SnapBox[],
 ): void {
   const handle = container.querySelector<HTMLElement>(".stamp-resize");
   if (!handle) {
     return;
   }
-  const ratio = stamp.height / stamp.width;
+  let ratio = 1;
   let width = 0;
   onHandleDrag(
     handle,
     () => {
+      const stamp = latest();
+      ratio = stamp.height / stamp.width;
       width = Number.parseFloat(container.style.width) || 0;
     },
     (dx) => {
@@ -158,8 +160,8 @@ export function bindStampScale(
       container.style.height = `${next * ratio}px`;
     },
     (from, to, event) => {
-      const scaled = scaleStamp(stamp, from, to, page, viewport);
-      onScale(siblings && !event.altKey ? snapScaledStampBox(scaled, siblings) : scaled);
+      const scaled = scaleStamp(latest(), from, to, page, viewport);
+      onScale(siblings && !event.altKey ? snapScaledStampBox(scaled, siblings()) : scaled);
     },
   );
 }
@@ -172,12 +174,11 @@ export function bindStampScale(
  */
 export function bindStampKeyboard(
   container: HTMLElement,
-  stamp: SignatureStamp,
+  latest: () => SignatureStamp,
   page: PageGeometry,
   viewport: Viewport,
   onChange: (updated: SignatureStamp) => void,
 ): void {
-  let current = stamp;
   container.addEventListener("keydown", (event) => {
     if (event.target !== container) {
       return; // e.g. focus on the delete button
@@ -187,16 +188,18 @@ export function bindStampKeyboard(
       return;
     }
     event.preventDefault();
+    const stamp = latest();
+    let current: SignatureStamp;
     if (nudge.kind === "move") {
       current = moveStamp(
-        current,
+        stamp,
         screenPoint(0, 0),
         screenPoint(nudge.dxScreen, nudge.dyScreen),
         page,
         viewport,
       );
     } else {
-      current = growStamp(current, nudge.dw !== 0 ? nudge.dw : nudge.dh);
+      current = growStamp(stamp, nudge.dw !== 0 ? nudge.dw : nudge.dh);
     }
     position(
       container,

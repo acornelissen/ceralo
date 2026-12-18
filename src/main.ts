@@ -772,32 +772,19 @@ function placeFormControls(viewer: Viewer, page: RenderedPage, geometry: PageGeo
   }
 }
 
-/** An annotation's id paired with its user-space box, for snap-sibling lookup. */
-interface PageBox {
-  readonly id: string;
-  readonly box: SnapBox;
-}
-
 /**
- * Every annotation's box on a page, built once per layout so each box's snap
- * siblings can be derived by excluding itself — instead of re-walking the whole
- * model for every annotation on the page.
+ * Snap siblings for one box: every other text box and stamp on the page, read
+ * from the model when called. Callers pass this as a getter so a drop snaps to
+ * neighbours where they are now, including keyboard nudges that commit without
+ * a re-render.
  */
-function pageAnnotationBoxes(viewer: Viewer, pageIndex: number): PageBox[] {
+function snapSiblings(viewer: Viewer, pageIndex: number, selfId: string): SnapBox[] {
   return (viewer.model?.annotations ?? [])
     .filter(
       (a): a is TextBox | SignatureStamp =>
-        a.page === pageIndex && (a.kind === "text" || a.kind === "signature"),
+        a.page === pageIndex && a.id !== selfId && (a.kind === "text" || a.kind === "signature"),
     )
-    .map((a) => ({
-      id: a.id,
-      box: { x: a.origin.x, y: a.origin.y, width: a.width, height: a.height },
-    }));
-}
-
-/** Snap siblings for one box: every box on the page except the box itself. */
-function siblingsExcept(pageBoxes: readonly PageBox[], selfId: string): SnapBox[] {
-  return pageBoxes.filter((b) => b.id !== selfId).map((b) => b.box);
+    .map((a) => ({ x: a.origin.x, y: a.origin.y, width: a.width, height: a.height }));
 }
 
 /** Remove an annotation from the model and re-render; shared by text and stamps. */
@@ -811,7 +798,6 @@ function deleteAnnotation(viewer: Viewer, id: string): void {
 /** Place the editable text-box controls for one page, bound back to the model. */
 function placeTextBoxes(viewer: Viewer, page: RenderedPage, geometry: PageGeometry): void {
   const viewport = { scale: viewer.scale };
-  const pageBoxes = pageAnnotationBoxes(viewer, page.index);
   for (const annotation of viewer.model?.annotations ?? []) {
     if (annotation.kind !== "text" || annotation.page !== page.index) {
       continue;
@@ -836,7 +822,7 @@ function placeTextBoxes(viewer: Viewer, page: RenderedPage, geometry: PageGeomet
       commit(updated);
       void rerender(viewer);
     };
-    const siblings = siblingsExcept(pageBoxes, annotation.id);
+    const siblings = (): SnapBox[] => snapSiblings(viewer, page.index, annotation.id);
     bindTextBoxDrag(control, latest, geometry, viewport, commitAndRerender, siblings);
     bindTextBoxResize(control, latest, geometry, viewport, commitAndRerender, siblings);
     // Keyboard nudge repositions the control live and commits without a
@@ -860,7 +846,6 @@ function placeTextBoxes(viewer: Viewer, page: RenderedPage, geometry: PageGeomet
 /** Place the signature-stamp controls for one page, bound back to the model. */
 function placeStamps(viewer: Viewer, page: RenderedPage, geometry: PageGeometry): void {
   const viewport = { scale: viewer.scale };
-  const pageBoxes = pageAnnotationBoxes(viewer, page.index);
   for (const annotation of viewer.model?.annotations ?? []) {
     if (annotation.kind !== "signature" || annotation.page !== page.index) {
       continue;
@@ -879,11 +864,17 @@ function placeStamps(viewer: Viewer, page: RenderedPage, geometry: PageGeometry)
         applyEdit(viewer, updateAnnotation(viewer.model, updated));
       }
     };
-    const siblings = siblingsExcept(pageBoxes, annotation.id);
-    bindStampDrag(control, annotation, geometry, viewport, commitAndRerender, siblings);
-    bindStampScale(control, annotation, geometry, viewport, commitAndRerender, siblings);
+    // Keyboard nudge commits without a re-render, so every binder reads this
+    // stamp from the model at event time.
+    const latest = (): SignatureStamp =>
+      viewer.model?.annotations.find(
+        (a): a is SignatureStamp => a.kind === "signature" && a.id === annotation.id,
+      ) ?? annotation;
+    const siblings = (): SnapBox[] => snapSiblings(viewer, page.index, annotation.id);
+    bindStampDrag(control, latest, geometry, viewport, commitAndRerender, siblings);
+    bindStampScale(control, latest, geometry, viewport, commitAndRerender, siblings);
     // Keyboard nudge commits live without a re-render, keeping the stamp focused.
-    bindStampKeyboard(control, annotation, geometry, viewport, commit);
+    bindStampKeyboard(control, latest, geometry, viewport, commit);
     bindStampDelete(control, annotation, (id) => deleteAnnotation(viewer, id));
     page.overlay.appendChild(control);
   }
@@ -941,6 +932,12 @@ function placeShapes(viewer: Viewer, page: RenderedPage, geometry: PageGeometry)
       continue;
     }
     const control = buildShapeControl(annotation, geometry, viewport);
+    // Keyboard nudge commits without a re-render, so every binder reads this
+    // shape from the model at event time.
+    const latest = (): Shape =>
+      viewer.model?.annotations.find(
+        (a): a is Shape => a.kind === "shape" && a.id === annotation.id,
+      ) ?? annotation;
     bindShapeDelete(control, annotation, (id) => deleteAnnotation(viewer, id));
     const commit = (updated: Shape): void => {
       if (viewer.model) {
@@ -948,10 +945,10 @@ function placeShapes(viewer: Viewer, page: RenderedPage, geometry: PageGeometry)
         void rerender(viewer);
       }
     };
-    bindShapeDrag(control, annotation, geometry, viewport, commit);
-    bindShapeResize(control, annotation, geometry, viewport, commit);
+    bindShapeDrag(control, latest, geometry, viewport, commit);
+    bindShapeResize(control, latest, geometry, viewport, commit);
     // Keyboard nudge commits live without a re-render, keeping the shape focused.
-    bindShapeKeyboard(control, annotation, geometry, viewport, (updated) => {
+    bindShapeKeyboard(control, latest, geometry, viewport, (updated) => {
       if (viewer.model) {
         applyEdit(viewer, updateAnnotation(viewer.model, updated));
       }
@@ -968,15 +965,20 @@ function placeInk(viewer: Viewer, page: RenderedPage, geometry: PageGeometry): v
       continue;
     }
     const control = buildInkControl(annotation, geometry, viewport);
+    // Keyboard nudge commits without a re-render, so every binder reads this
+    // stroke from the model at event time.
+    const latest = (): Ink =>
+      viewer.model?.annotations.find((a): a is Ink => a.kind === "ink" && a.id === annotation.id) ??
+      annotation;
     bindInkDelete(control, annotation, (id) => deleteAnnotation(viewer, id));
-    bindInkDrag(control, annotation, geometry, viewport, (updated) => {
+    bindInkDrag(control, latest, geometry, viewport, (updated) => {
       if (viewer.model) {
         applyEdit(viewer, updateAnnotation(viewer.model, updated));
         void rerender(viewer);
       }
     });
     // Keyboard nudge commits live without a re-render, keeping the stroke focused.
-    bindInkKeyboard(control, annotation, geometry, viewport, (updated) => {
+    bindInkKeyboard(control, latest, geometry, viewport, (updated) => {
       if (viewer.model) {
         applyEdit(viewer, updateAnnotation(viewer.model, updated));
       }

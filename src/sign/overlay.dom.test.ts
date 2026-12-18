@@ -52,7 +52,13 @@ describe("stamp move", () => {
     const original = stamp();
     const container = buildStampControl(original, page, viewport);
     const moves: SignatureStamp[] = [];
-    bindStampDrag(container, original, page, viewport, (updated) => moves.push(updated));
+    bindStampDrag(
+      container,
+      () => original,
+      page,
+      viewport,
+      (updated) => moves.push(updated),
+    );
 
     container
       .querySelector<HTMLElement>(".stamp-grip")
@@ -69,7 +75,14 @@ describe("stamp move", () => {
     const original = stamp();
     const container = buildStampControl(original, page, viewport);
     const moves: SignatureStamp[] = [];
-    bindStampDrag(container, original, page, viewport, (updated) => moves.push(updated), []);
+    bindStampDrag(
+      container,
+      () => original,
+      page,
+      viewport,
+      (updated) => moves.push(updated),
+      () => [],
+    );
 
     container
       .querySelector<HTMLElement>(".stamp-grip")
@@ -85,7 +98,14 @@ describe("stamp move", () => {
     const original = stamp();
     const container = buildStampControl(original, page, viewport);
     const moves: SignatureStamp[] = [];
-    bindStampDrag(container, original, page, viewport, (updated) => moves.push(updated), []);
+    bindStampDrag(
+      container,
+      () => original,
+      page,
+      viewport,
+      (updated) => moves.push(updated),
+      () => [],
+    );
 
     container
       .querySelector<HTMLElement>(".stamp-grip")
@@ -102,7 +122,13 @@ describe("stamp scale", () => {
     const original = stamp(); // 150 x 75, ratio 2
     const container = buildStampControl(original, page, viewport);
     const scales: SignatureStamp[] = [];
-    bindStampScale(container, original, page, viewport, (updated) => scales.push(updated));
+    bindStampScale(
+      container,
+      () => original,
+      page,
+      viewport,
+      (updated) => scales.push(updated),
+    );
 
     container
       .querySelector<HTMLElement>(".stamp-resize")
@@ -119,7 +145,14 @@ describe("stamp scale", () => {
     const original = stamp(); // 150 x 75, ratio 0.5
     const container = buildStampControl(original, page, viewport);
     const scales: SignatureStamp[] = [];
-    bindStampScale(container, original, page, viewport, (updated) => scales.push(updated), []);
+    bindStampScale(
+      container,
+      () => original,
+      page,
+      viewport,
+      (updated) => scales.push(updated),
+      () => [],
+    );
 
     container
       .querySelector<HTMLElement>(".stamp-resize")

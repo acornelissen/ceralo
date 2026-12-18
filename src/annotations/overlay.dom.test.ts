@@ -174,7 +174,7 @@ describe("text box move", () => {
       page,
       viewport,
       (updated) => moves.push(updated),
-      [],
+      () => [],
     );
 
     const grip = container.querySelector<HTMLElement>(".text-box-grip");
@@ -200,7 +200,7 @@ describe("text box move", () => {
       page,
       viewport,
       (updated) => moves.push(updated),
-      [neighbour],
+      () => [neighbour],
     );
 
     const grip = container.querySelector<HTMLElement>(".text-box-grip");
@@ -221,7 +221,7 @@ describe("text box move", () => {
       page,
       viewport,
       (updated) => moves.push(updated),
-      [],
+      () => [],
     );
 
     const grip = container.querySelector<HTMLElement>(".text-box-grip");
@@ -303,7 +303,7 @@ describe("text box resize", () => {
       page,
       viewport,
       (updated) => resizes.push(updated),
-      [],
+      () => [],
     );
 
     const handle = container.querySelector<HTMLElement>(".text-box-resize");

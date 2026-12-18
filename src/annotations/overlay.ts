@@ -214,7 +214,7 @@ export function bindTextBoxDrag(
   page: PageGeometry,
   viewport: Viewport,
   onMove: (updated: TextBox) => void,
-  siblings?: readonly SnapBox[],
+  siblings?: () => readonly SnapBox[],
 ): void {
   const grip = container.querySelector<HTMLElement>(".text-box-grip");
   if (!grip) {
@@ -236,7 +236,7 @@ export function bindTextBoxDrag(
       let moved = moveTextBox(latest(), from, to, page, viewport);
       // Snap to the grid/neighbours unless the user holds Alt for fine control.
       if (siblings && !event.altKey) {
-        moved = snapMovedTextBox(moved, siblings);
+        moved = snapMovedTextBox(moved, siblings());
       }
       onMove(moved);
     },
@@ -254,7 +254,7 @@ export function bindTextBoxResize(
   page: PageGeometry,
   viewport: Viewport,
   onResize: (updated: TextBox) => void,
-  siblings?: readonly SnapBox[],
+  siblings?: () => readonly SnapBox[],
 ): void {
   const handle = container.querySelector<HTMLElement>(".text-box-resize");
   if (!handle) {
@@ -275,7 +275,7 @@ export function bindTextBoxResize(
     (from, to, event) => {
       const box = latest();
       const resized = resizeTextBox(box, from, to, page, viewport);
-      onResize(siblings && !event.altKey ? snapResizedTextBox(box, resized, siblings) : resized);
+      onResize(siblings && !event.altKey ? snapResizedTextBox(box, resized, siblings()) : resized);
     },
   );
 }

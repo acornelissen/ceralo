@@ -173,7 +173,7 @@ export function bindShapeDelete(
  */
 export function bindShapeDrag(
   container: HTMLElement,
-  shape: Shape,
+  latest: () => Shape,
   page: PageGeometry,
   viewport: Viewport,
   onMove: (updated: Shape) => void,
@@ -190,7 +190,7 @@ export function bindShapeDrag(
     },
     (from, to) => {
       container.style.transform = "";
-      onMove(moveShape(shape, from, to, page, viewport));
+      onMove(moveShape(latest(), from, to, page, viewport));
     },
   );
 }
@@ -203,20 +203,19 @@ export function bindShapeDrag(
  */
 export function bindShapeKeyboard(
   container: HTMLElement,
-  shape: Shape,
+  latest: () => Shape,
   page: PageGeometry,
   viewport: Viewport,
   onChange: (updated: Shape) => void,
 ): void {
-  let current = shape;
   container.addEventListener("keydown", (event) => {
     const nudge = nudgeFromKey(event, viewport.scale);
     if (!nudge || nudge.kind !== "move") {
       return;
     }
     event.preventDefault();
-    current = moveShape(
-      current,
+    const current = moveShape(
+      latest(),
       screenPoint(0, 0),
       screenPoint(nudge.dxScreen, nudge.dyScreen),
       page,
@@ -233,7 +232,7 @@ export function bindShapeKeyboard(
  */
 export function bindShapeResize(
   container: HTMLElement,
-  shape: Shape,
+  latest: () => Shape,
   page: PageGeometry,
   viewport: Viewport,
   onResize: (updated: Shape) => void,
@@ -253,7 +252,7 @@ export function bindShapeResize(
         handle.style.top = `${originTop + dy}px`;
       },
       (from, to) => {
-        onResize(resizeShapeEnd(shape, which, from, to, page, viewport));
+        onResize(resizeShapeEnd(latest(), which, from, to, page, viewport));
       },
     );
   }
