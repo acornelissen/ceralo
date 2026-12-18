@@ -84,22 +84,24 @@ export function buildNoteControl(
 /**
  * Wire the comment's edits to the model: commit on blur only when the text
  * changed, and close the popup on Escape (reverting the textarea), so the model
- * stays the single source of truth.
+ * stays the single source of truth. `latest` reads the note from the model at
+ * event time, since the pin commits moves without a re-render.
  */
 export function bindNoteControl(
   container: HTMLElement,
-  note: StickyNote,
+  latest: () => StickyNote,
   onCommit: (updated: StickyNote) => void,
 ): void {
   const input = noteTextInput(container);
   input.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       event.preventDefault();
-      input.value = note.text;
+      input.value = latest().text;
       closePopup(container);
     }
   });
   input.addEventListener("blur", () => {
+    const note = latest();
     if (input.value !== note.text) {
       onCommit({ ...note, text: input.value });
     }
@@ -117,7 +119,7 @@ const NOTE_DRAG_THRESHOLD = 3;
  */
 export function bindNoteDrag(
   container: HTMLElement,
-  note: StickyNote,
+  latest: () => StickyNote,
   page: PageGeometry,
   viewport: Viewport,
   onMove: (updated: StickyNote) => void,
@@ -152,7 +154,7 @@ export function bindNoteDrag(
       container.style.transform = "";
       onMove(
         moveNote(
-          note,
+          latest(),
           screenPoint(startX, startY),
           screenPoint(up.clientX, up.clientY),
           page,
@@ -187,7 +189,7 @@ export function bindNoteDrag(
  */
 export function bindNoteKeyboard(
   container: HTMLElement,
-  note: StickyNote,
+  latest: () => StickyNote,
   page: PageGeometry,
   viewport: Viewport,
   onChange: (updated: StickyNote) => void,
@@ -196,15 +198,14 @@ export function bindNoteKeyboard(
   if (!pin) {
     return;
   }
-  let current = note;
   pin.addEventListener("keydown", (event) => {
     const nudge = nudgeFromKey(event, viewport.scale);
     if (!nudge || nudge.kind !== "move") {
       return;
     }
     event.preventDefault();
-    current = moveNote(
-      current,
+    const current = moveNote(
+      latest(),
       screenPoint(0, 0),
       screenPoint(nudge.dxScreen, nudge.dyScreen),
       page,

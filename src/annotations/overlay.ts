@@ -108,11 +108,13 @@ export function buildTextBoxControl(
 /**
  * Wire a text box's edits to the model. The edit commits on blur or Enter (only
  * when the text actually changed); Escape reverts the control and commits
- * nothing, so the model stays the single source of truth.
+ * nothing, so the model stays the single source of truth. `latest` reads the
+ * box from the model at event time: other controls (toolbar, keyboard nudge)
+ * commit without a re-render, so a box captured at mount would be stale.
  */
 export function bindTextBoxControl(
   container: HTMLElement,
-  box: TextBox,
+  latest: () => TextBox,
   onCommit: (updated: TextBox) => void,
 ): void {
   const input = textBoxInput(container);
@@ -125,7 +127,7 @@ export function bindTextBoxControl(
     } else if (event.key === "Escape") {
       event.preventDefault();
       cancelled = true;
-      input.value = box.text;
+      input.value = latest().text;
       container.focus(); // revert and step back to the selected (not editing) state
     }
   });
@@ -135,6 +137,7 @@ export function bindTextBoxControl(
       cancelled = false;
       return;
     }
+    const box = latest();
     if (input.value !== box.text) {
       onCommit({ ...box, text: input.value });
     }
@@ -147,15 +150,15 @@ export function bindTextBoxControl(
  * box repositions live and commits to the model on each step (no re-render, so
  * focus is kept); geometry stays on the seam via the transform helpers. Keys are
  * ignored while the textarea is focused, so editing keeps native caret movement.
+ * Each step starts from `latest()`, the model's current box.
  */
 export function bindTextBoxKeyboard(
   container: HTMLElement,
-  box: TextBox,
+  latest: () => TextBox,
   page: PageGeometry,
   viewport: Viewport,
   onChange: (updated: TextBox) => void,
 ): void {
-  let current = box;
   container.addEventListener("keydown", (event) => {
     if (event.target !== container) {
       return; // editing: leave keys to the textarea
@@ -170,16 +173,17 @@ export function bindTextBoxKeyboard(
       return;
     }
     event.preventDefault();
-    current =
+    const box = latest();
+    const current =
       nudge.kind === "move"
         ? moveTextBox(
-            current,
+            box,
             screenPoint(0, 0),
             screenPoint(nudge.dxScreen, nudge.dyScreen),
             page,
             viewport,
           )
-        : growTextBox(current, nudge.dw, nudge.dh);
+        : growTextBox(box, nudge.dw, nudge.dh);
     position(container, textBoxScreenRect(current, page, viewport));
     onChange(current);
   });
@@ -206,7 +210,7 @@ export function bindTextBoxDelete(
  */
 export function bindTextBoxDrag(
   container: HTMLElement,
-  box: TextBox,
+  latest: () => TextBox,
   page: PageGeometry,
   viewport: Viewport,
   onMove: (updated: TextBox) => void,
@@ -229,7 +233,7 @@ export function bindTextBoxDrag(
       container.style.top = `${top + dy}px`;
     },
     (from, to, event) => {
-      let moved = moveTextBox(box, from, to, page, viewport);
+      let moved = moveTextBox(latest(), from, to, page, viewport);
       // Snap to the grid/neighbours unless the user holds Alt for fine control.
       if (siblings && !event.altKey) {
         moved = snapMovedTextBox(moved, siblings);
@@ -246,7 +250,7 @@ export function bindTextBoxDrag(
  */
 export function bindTextBoxResize(
   container: HTMLElement,
-  box: TextBox,
+  latest: () => TextBox,
   page: PageGeometry,
   viewport: Viewport,
   onResize: (updated: TextBox) => void,
@@ -269,6 +273,7 @@ export function bindTextBoxResize(
       container.style.height = `${Math.max(1, height + dy)}px`;
     },
     (from, to, event) => {
+      const box = latest();
       const resized = resizeTextBox(box, from, to, page, viewport);
       onResize(siblings && !event.altKey ? snapResizedTextBox(box, resized, siblings) : resized);
     },

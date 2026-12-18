@@ -30,7 +30,7 @@ describe("attachTextToolbar", () => {
     const h = host();
     attachTextToolbar(
       h,
-      box({ bold: true, align: "center", fontSize: 18, color: "#cc0000" }),
+      () => box({ bold: true, align: "center", fontSize: 18, color: "#cc0000" }),
       vi.fn(),
     );
     expect(h.querySelector('[role="toolbar"]')).not.toBeNull();
@@ -44,7 +44,11 @@ describe("attachTextToolbar", () => {
   it("toggling bold calls onChange with the flipped flag and presses the control", () => {
     const h = host();
     const changes: TextBox[] = [];
-    attachTextToolbar(h, box(), (u) => changes.push(u));
+    attachTextToolbar(
+      h,
+      () => box(),
+      (u) => changes.push(u),
+    );
     const bold = h.querySelector<HTMLButtonElement>(".ttb-bold")!;
     bold.click();
     expect(changes.at(-1)!.bold).toBe(true);
@@ -54,7 +58,11 @@ describe("attachTextToolbar", () => {
   it("choosing an alignment calls onChange and moves the pressed state", () => {
     const h = host();
     const changes: TextBox[] = [];
-    attachTextToolbar(h, box(), (u) => changes.push(u));
+    attachTextToolbar(
+      h,
+      () => box(),
+      (u) => changes.push(u),
+    );
     h.querySelector<HTMLButtonElement>('[data-align="right"]')!.click();
     expect(changes.at(-1)!.align).toBe("right");
     expect(h.querySelector('[data-align="right"]')!.getAttribute("aria-pressed")).toBe("true");
@@ -64,7 +72,11 @@ describe("attachTextToolbar", () => {
   it("reflects and changes the font family", () => {
     const h = host();
     const changes: TextBox[] = [];
-    attachTextToolbar(h, box({ family: "serif" }), (u) => changes.push(u));
+    attachTextToolbar(
+      h,
+      () => box({ family: "serif" }),
+      (u) => changes.push(u),
+    );
     const family = h.querySelector<HTMLSelectElement>(".ttb-family")!;
     expect(family.value).toBe("serif");
 
@@ -76,7 +88,11 @@ describe("attachTextToolbar", () => {
   it("editing the size commits a number through onChange", () => {
     const h = host();
     const changes: TextBox[] = [];
-    attachTextToolbar(h, box(), (u) => changes.push(u));
+    attachTextToolbar(
+      h,
+      () => box(),
+      (u) => changes.push(u),
+    );
     const size = h.querySelector<HTMLInputElement>(".ttb-size")!;
     size.value = "20";
     size.dispatchEvent(new Event("change", { bubbles: true }));

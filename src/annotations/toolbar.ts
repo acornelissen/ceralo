@@ -32,17 +32,16 @@ function toggleButton(className: string, label: string, text: string): HTMLButto
 }
 
 /**
- * Build the toolbar into `host`, reflecting `box`, and wire its controls to
- * `onChange`. Returns nothing; the toolbar lives in the host until it is removed
+ * Build the toolbar into `host`, reflecting the box `latest()` returns, and
+ * wire its controls to `onChange`. Each control reads `latest()` at event time,
+ * so it builds on edits other controls committed since mount. Returns nothing; the toolbar lives in the host until it is removed
  * with the box. Each control applies one field and emits the updated box.
  */
 export function attachTextToolbar(
   host: HTMLElement,
-  box: TextBox,
+  latest: () => TextBox,
   onChange: (updated: TextBox) => void,
 ): void {
-  let current = box;
-
   const toolbar = document.createElement("div");
   toolbar.className = "text-box-toolbar";
   toolbar.setAttribute("role", "toolbar");
@@ -79,20 +78,22 @@ export function attachTextToolbar(
   const alignButtons = ALIGNMENTS.map((a) => {
     const button = toggleButton("ttb-align", a.label, a.glyph);
     button.dataset.align = a.value;
-    button.addEventListener("click", () => emit({ ...current, align: a.value }));
+    button.addEventListener("click", () => emit({ ...latest(), align: a.value }));
     return button;
   });
 
-  family.addEventListener("change", () => emit({ ...current, family: family.value as TextFamily }));
-  bold.addEventListener("click", () => emit({ ...current, bold: !current.bold }));
-  italic.addEventListener("click", () => emit({ ...current, italic: !current.italic }));
-  color.addEventListener("input", () => emit({ ...current, color: color.value }));
+  family.addEventListener("change", () =>
+    emit({ ...latest(), family: family.value as TextFamily }),
+  );
+  bold.addEventListener("click", () => emit({ ...latest(), bold: !latest().bold }));
+  italic.addEventListener("click", () => emit({ ...latest(), italic: !latest().italic }));
+  color.addEventListener("input", () => emit({ ...latest(), color: color.value }));
   size.addEventListener("change", () => {
     const next = Number.parseInt(size.value, 10);
     if (Number.isFinite(next) && next >= FONT_SIZE_MIN && next <= FONT_SIZE_MAX) {
-      emit({ ...current, fontSize: next });
+      emit({ ...latest(), fontSize: next });
     } else {
-      reflect(current); // reject out-of-range input, restore the shown value
+      reflect(latest()); // reject out-of-range input, restore the shown value
     }
   });
 
@@ -111,10 +112,9 @@ export function attachTextToolbar(
   }
 
   function emit(updated: TextBox): void {
-    current = updated;
-    reflect(current);
-    onChange(current);
+    reflect(updated);
+    onChange(updated);
   }
 
-  reflect(current);
+  reflect(latest());
 }

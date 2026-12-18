@@ -88,7 +88,11 @@ describe("text box editing", () => {
     const original = box({ text: "hello" });
     const container = buildTextBoxControl(original, page, viewport);
     const commits: TextBox[] = [];
-    bindTextBoxControl(container, original, (updated) => commits.push(updated));
+    bindTextBoxControl(
+      container,
+      () => original,
+      (updated) => commits.push(updated),
+    );
 
     const input = textBoxInput(container);
     input.value = "hello world";
@@ -103,7 +107,11 @@ describe("text box editing", () => {
     const original = box({ text: "hello" });
     const container = buildTextBoxControl(original, page, viewport);
     const commits: TextBox[] = [];
-    bindTextBoxControl(container, original, (updated) => commits.push(updated));
+    bindTextBoxControl(
+      container,
+      () => original,
+      (updated) => commits.push(updated),
+    );
 
     textBoxInput(container).dispatchEvent(new Event("blur"));
 
@@ -114,7 +122,11 @@ describe("text box editing", () => {
     const original = box({ text: "hello" });
     const container = buildTextBoxControl(original, page, viewport);
     const commits: TextBox[] = [];
-    bindTextBoxControl(container, original, (updated) => commits.push(updated));
+    bindTextBoxControl(
+      container,
+      () => original,
+      (updated) => commits.push(updated),
+    );
 
     const input = textBoxInput(container);
     input.value = "throwaway";
@@ -132,7 +144,13 @@ describe("text box move", () => {
     const container = buildTextBoxControl(original, page, viewport);
     document.body.appendChild(container);
     const moves: TextBox[] = [];
-    bindTextBoxDrag(container, original, page, viewport, (updated) => moves.push(updated));
+    bindTextBoxDrag(
+      container,
+      () => original,
+      page,
+      viewport,
+      (updated) => moves.push(updated),
+    );
 
     const grip = container.querySelector<HTMLElement>(".text-box-grip");
     grip?.dispatchEvent(pointer("pointerdown", 10, 10));
@@ -150,7 +168,14 @@ describe("text box move", () => {
     const container = buildTextBoxControl(original, page, viewport);
     const moves: TextBox[] = [];
     // An empty sibling list still enables grid snapping.
-    bindTextBoxDrag(container, original, page, viewport, (updated) => moves.push(updated), []);
+    bindTextBoxDrag(
+      container,
+      () => original,
+      page,
+      viewport,
+      (updated) => moves.push(updated),
+      [],
+    );
 
     const grip = container.querySelector<HTMLElement>(".text-box-grip");
     grip?.dispatchEvent(pointer("pointerdown", 10, 10));
@@ -169,9 +194,14 @@ describe("text box move", () => {
     // Neighbour's left edge at x171; a raw move to x172 aligns the left edges
     // (1pt away, beating the grid pull to 170).
     const neighbour = { x: 171, y: 100, width: 50, height: 50 };
-    bindTextBoxDrag(container, original, page, viewport, (updated) => moves.push(updated), [
-      neighbour,
-    ]);
+    bindTextBoxDrag(
+      container,
+      () => original,
+      page,
+      viewport,
+      (updated) => moves.push(updated),
+      [neighbour],
+    );
 
     const grip = container.querySelector<HTMLElement>(".text-box-grip");
     grip?.dispatchEvent(pointer("pointerdown", 10, 10));
@@ -185,7 +215,14 @@ describe("text box move", () => {
     const original = box();
     const container = buildTextBoxControl(original, page, viewport);
     const moves: TextBox[] = [];
-    bindTextBoxDrag(container, original, page, viewport, (updated) => moves.push(updated), []);
+    bindTextBoxDrag(
+      container,
+      () => original,
+      page,
+      viewport,
+      (updated) => moves.push(updated),
+      [],
+    );
 
     const grip = container.querySelector<HTMLElement>(".text-box-grip");
     grip?.dispatchEvent(pointer("pointerdown", 10, 10));
@@ -200,7 +237,13 @@ describe("text box move", () => {
     const original = box();
     const container = buildTextBoxControl(original, page, viewport);
     const moves: TextBox[] = [];
-    bindTextBoxDrag(container, original, page, viewport, (updated) => moves.push(updated));
+    bindTextBoxDrag(
+      container,
+      () => original,
+      page,
+      viewport,
+      (updated) => moves.push(updated),
+    );
 
     const grip = container.querySelector<HTMLElement>(".text-box-grip");
     grip?.dispatchEvent(pointer("pointerdown", 10, 10));
@@ -231,7 +274,13 @@ describe("text box resize", () => {
     const original = box();
     const container = buildTextBoxControl(original, page, viewport);
     const resizes: TextBox[] = [];
-    bindTextBoxResize(container, original, page, viewport, (updated) => resizes.push(updated));
+    bindTextBoxResize(
+      container,
+      () => original,
+      page,
+      viewport,
+      (updated) => resizes.push(updated),
+    );
 
     const handle = container.querySelector<HTMLElement>(".text-box-resize");
     handle?.dispatchEvent(pointer("pointerdown", 312, 92));
@@ -248,7 +297,14 @@ describe("text box resize", () => {
     const original = box();
     const container = buildTextBoxControl(original, page, viewport);
     const resizes: TextBox[] = [];
-    bindTextBoxResize(container, original, page, viewport, (updated) => resizes.push(updated), []);
+    bindTextBoxResize(
+      container,
+      () => original,
+      page,
+      viewport,
+      (updated) => resizes.push(updated),
+      [],
+    );
 
     const handle = container.querySelector<HTMLElement>(".text-box-resize");
     handle?.dispatchEvent(pointer("pointerdown", 312, 92));

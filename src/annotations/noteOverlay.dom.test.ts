@@ -48,7 +48,7 @@ describe("bindNoteControl (DOM)", () => {
   it("commits the edited comment on blur when it changed", () => {
     const control = buildNoteControl(note(), page, viewport);
     const onCommit = vi.fn();
-    bindNoteControl(control, note(), onCommit);
+    bindNoteControl(control, () => note(), onCommit);
     const input = noteTextInput(control);
     input.value = "updated comment";
     input.dispatchEvent(new Event("blur"));
@@ -60,7 +60,7 @@ describe("bindNoteControl (DOM)", () => {
   it("does not commit when the comment is unchanged", () => {
     const control = buildNoteControl(note(), page, viewport);
     const onCommit = vi.fn();
-    bindNoteControl(control, note(), onCommit);
+    bindNoteControl(control, () => note(), onCommit);
     noteTextInput(control).dispatchEvent(new Event("blur"));
     expect(onCommit).not.toHaveBeenCalled();
   });

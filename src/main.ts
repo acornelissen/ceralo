@@ -28,6 +28,7 @@ import {
   type DocumentModel,
   type PageGeometry,
   type SignatureStamp,
+  type StickyNote,
   type TextBox,
 } from "./model/document";
 import { screenPoint, type ScreenPoint } from "./model/geometry";
@@ -819,24 +820,31 @@ function placeTextBoxes(viewer: Viewer, page: RenderedPage, geometry: PageGeomet
         applyEdit(viewer, updateAnnotation(viewer.model, updated));
       }
     };
+    // The text control, toolbar and keyboard nudge commit without a re-render,
+    // so every binder reads this box from the model at event time; a box
+    // captured here would go stale and overwrite those edits.
+    const latest = (): TextBox =>
+      viewer.model?.annotations.find(
+        (a): a is TextBox => a.kind === "text" && a.id === annotation.id,
+      ) ?? annotation;
     const control = buildTextBoxControl(annotation, geometry, viewport);
     control.dataset.annotationId = annotation.id;
     control.dataset.annotationKind = "text";
-    bindTextBoxControl(control, annotation, commit);
+    bindTextBoxControl(control, latest, commit);
     const commitAndRerender = (updated: TextBox): void => {
       commit(updated);
       void rerender(viewer);
     };
     const siblings = siblingsExcept(pageBoxes, annotation.id);
-    bindTextBoxDrag(control, annotation, geometry, viewport, commitAndRerender, siblings);
-    bindTextBoxResize(control, annotation, geometry, viewport, commitAndRerender, siblings);
+    bindTextBoxDrag(control, latest, geometry, viewport, commitAndRerender, siblings);
+    bindTextBoxResize(control, latest, geometry, viewport, commitAndRerender, siblings);
     // Keyboard nudge repositions the control live and commits without a
     // re-render, so the box keeps focus between keystrokes.
-    bindTextBoxKeyboard(control, annotation, geometry, viewport, commit);
+    bindTextBoxKeyboard(control, latest, geometry, viewport, commit);
     bindTextBoxDelete(control, annotation, (id) => deleteAnnotation(viewer, id));
     // Formatting toolbar (shown via :focus-within). Changes apply to the live
     // textarea and commit without a re-render, so editing/focus is uninterrupted.
-    attachTextToolbar(control, annotation, (updated) => {
+    attachTextToolbar(control, latest, (updated) => {
       applyTextBoxStyle(textBoxInput(control), updated, viewport);
       commit(updated);
     });
@@ -888,21 +896,27 @@ function placeNotes(viewer: Viewer, page: RenderedPage, geometry: PageGeometry):
       continue;
     }
     const control = buildNoteControl(annotation, geometry, viewport);
+    // The comment and the pin commit separately (some without a re-render), so
+    // every binder reads this note from the model at event time.
+    const latest = (): StickyNote =>
+      viewer.model?.annotations.find(
+        (a): a is StickyNote => a.kind === "note" && a.id === annotation.id,
+      ) ?? annotation;
     // Comment edits commit without a re-render so the open popup keeps focus.
-    bindNoteControl(control, annotation, (updated) => {
+    bindNoteControl(control, latest, (updated) => {
       if (viewer.model) {
         applyEdit(viewer, updateAnnotation(viewer.model, updated));
       }
     });
     bindNoteDelete(control, annotation, (id) => deleteAnnotation(viewer, id));
-    bindNoteDrag(control, annotation, geometry, viewport, (updated) => {
+    bindNoteDrag(control, latest, geometry, viewport, (updated) => {
       if (viewer.model) {
         applyEdit(viewer, updateAnnotation(viewer.model, updated));
         void rerender(viewer);
       }
     });
     // Keyboard nudge commits live without a re-render, keeping the pin focused.
-    bindNoteKeyboard(control, annotation, geometry, viewport, (updated) => {
+    bindNoteKeyboard(control, latest, geometry, viewport, (updated) => {
       if (viewer.model) {
         applyEdit(viewer, updateAnnotation(viewer.model, updated));
       }
