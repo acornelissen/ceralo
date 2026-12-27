@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
 import { PDFDict, PDFDocument, PDFName, type PDFRef } from "pdf-lib";
-import { addAnnotation, createModel, setFieldValue } from "../model/document";
+import { addAnnotation, createModel, setFieldValue, withPages } from "../model/document";
 import { userSpacePoint } from "../model/geometry";
 import { loadPdfDocument } from "../pdf/document";
 import { EncryptedSaveError, hexToRgb, isEncryptedPdf, MissingFieldError, saveModel } from "./save";
@@ -872,5 +872,63 @@ describe("saveModel with fields the form does not list", () => {
     const model = setFieldValue(createModel(fixture("acroform.pdf")), "text.fullName", "Ada");
     const after = (await PDFDocument.load(await saveModel(model))).getForm().acroForm;
     expect(after.getFields()).toHaveLength(before.getFields().length);
+  });
+});
+
+describe.each([
+  { rotation: 90, right: [0, 1], up: [-1, 0] },
+  { rotation: 180, right: [-1, 0], up: [0, -1] },
+  { rotation: 270, right: [0, -1], up: [1, 0] },
+])("saveModel on a page rotated $rotation", ({ rotation, right, up }) => {
+  const [rx, ry] = right as [number, number];
+  const [ux, uy] = up as [number, number];
+  const blank = () =>
+    withPages(createModel(fixture("rotated-90.pdf")), [
+      { index: 0, width: 612, height: 792, rotation },
+    ]);
+
+  it("lays text out along the page as displayed", async () => {
+    const model = addAnnotation(blank(), {
+      kind: "text",
+      page: 0,
+      origin: userSpacePoint(300, 400),
+      width: 160,
+      height: 40,
+      text: "First\nSecond",
+      fontSize: 10,
+      bold: false,
+      italic: false,
+      color: "#000000",
+      align: "left",
+      family: "sans",
+    });
+    const items = await textItems(
+      await saveModel(model, { fonts: { sans: { regular: fontBytes() } } }),
+      1,
+    );
+    const first = items.find((i) => i.str === "First")!.transform;
+    const second = items.find((i) => i.str === "Second")!.transform;
+
+    expect(first[0]).toBeCloseTo(10 * rx);
+    expect(first[1]).toBeCloseTo(10 * ry);
+    expect([first[4], first[5]]).toEqual([expect.closeTo(300), expect.closeTo(400)]);
+    // The next line is 1.15em further down as displayed.
+    expect(second[4]).toBeCloseTo(300 - 11.5 * ux);
+    expect(second[5]).toBeCloseTo(400 - 11.5 * uy);
+  });
+
+  it("draws a signature upright as displayed", async () => {
+    const model = addAnnotation(blank(), {
+      kind: "signature",
+      page: 0,
+      origin: userSpacePoint(300, 400),
+      width: 120,
+      height: 40,
+      pngBytes: pngBytes(),
+    });
+    const [m] = await imageTransforms(await saveModel(model), 1);
+    // Image x runs 120 along the displayed right, image y 40 along the displayed up.
+    const expected = [120 * rx, 120 * ry, 40 * ux, 40 * uy, 300, 400];
+    m!.forEach((value, i) => expect(value).toBeCloseTo(expected[i]!));
   });
 });

@@ -1,5 +1,6 @@
 import {
   BlendMode,
+  degrees,
   LineCapStyle,
   PDFCheckBox,
   PDFDict,
@@ -25,6 +26,7 @@ import type {
   StickyNote,
   TextBox,
 } from "../model/document";
+import { offsetAsDisplayed } from "../model/coords";
 import { embedTextFonts, type EmbeddedTextFonts, type TextFontFamilies } from "./font";
 
 /** Inputs the projection needs from outside the pure model (e.g. font bytes). */
@@ -168,16 +170,21 @@ function applyFieldValue(form: PDFForm, { fieldName, value }: FieldValue): void 
   }
 }
 
-/**
- * Draw one text box onto its page. The model stores the origin as the box's
- * bottom-left in unrotated user space — exactly pdf-lib's drawing space — so the
- * coordinate maps straight through with no rotation maths (the seam handles
- * rotation only for the screen). The baseline sits at the origin's y.
- */
 /** Line advance as a multiple of font size, matching the editor's line-height. */
 const LINE_HEIGHT_FACTOR = 1.15;
 
-function drawTextBox(page: PDFPage, fonts: EmbeddedTextFonts, box: TextBox): void {
+/**
+ * Draw one text box onto its page. The origin is the box's bottom-left corner as
+ * displayed, in user space, which is pdf-lib's drawing space. Lines run along
+ * the page as displayed, so on a rotated page the text is turned to match. The
+ * first baseline sits at the origin.
+ */
+function drawTextBox(
+  page: PDFPage,
+  fonts: EmbeddedTextFonts,
+  box: TextBox,
+  rotation: number,
+): void {
   if (box.text.length === 0) {
     return;
   }
@@ -190,15 +197,12 @@ function drawTextBox(page: PDFPage, fonts: EmbeddedTextFonts, box: TextBox): voi
   box.text.split("\n").forEach((line, index) => {
     const lineWidth = font.widthOfTextAtSize(line, box.fontSize);
     const slack = box.width - lineWidth;
-    const x =
-      box.align === "right"
-        ? box.origin.x + slack
-        : box.align === "center"
-          ? box.origin.x + slack / 2
-          : box.origin.x;
+    const indent = box.align === "right" ? slack : box.align === "center" ? slack / 2 : 0;
+    const start = offsetAsDisplayed(box.origin, indent, -index * lineHeight, rotation);
     page.drawText(line, {
-      x,
-      y: box.origin.y - index * lineHeight,
+      x: start.x,
+      y: start.y,
+      rotate: degrees(rotation),
       size: box.fontSize,
       font,
       color,
@@ -369,13 +373,14 @@ function addNote(doc: PDFDocument, page: PDFPage, note: StickyNote): void {
 
 /**
  * Embed and draw one signature stamp on its page. The PNG is composited with its
- * transparency intact; the origin is the image's bottom-left in user space, which
- * is pdf-lib's drawing space, so the box maps straight through.
+ * transparency intact; the origin is the image's bottom-left corner as displayed,
+ * in user space, and the image is turned about it to be upright on a rotated page.
  */
 async function drawSignature(
   doc: PDFDocument,
   page: PDFPage,
   stamp: SignatureStamp,
+  rotation: number,
 ): Promise<void> {
   const image = await doc.embedPng(stamp.pngBytes);
   page.drawImage(image, {
@@ -383,7 +388,13 @@ async function drawSignature(
     y: stamp.origin.y,
     width: stamp.width,
     height: stamp.height,
+    rotate: degrees(rotation),
   });
+}
+
+/** A page's rotation as the editor showed it. */
+function pageRotation(model: DocumentModel, pageIndex: number): number {
+  return model.pages[pageIndex]?.rotation ?? 0;
 }
 
 /**
@@ -430,7 +441,7 @@ export async function saveModel(
     for (const box of textBoxes) {
       const page = pages[box.page];
       if (page) {
-        drawTextBox(page, fonts, box);
+        drawTextBox(page, fonts, box, pageRotation(model, box.page));
       }
     }
   }
@@ -481,7 +492,7 @@ export async function saveModel(
     }
     const page = pages[stamp.page];
     if (page) {
-      await drawSignature(doc, page, stamp);
+      await drawSignature(doc, page, stamp, pageRotation(model, stamp.page));
     }
   }
 

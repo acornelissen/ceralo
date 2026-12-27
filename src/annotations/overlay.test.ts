@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Viewport } from "../model/coords";
+import { modelToScreen, type Viewport } from "../model/coords";
 import type { PageGeometry, TextBox } from "../model/document";
 import { userSpacePoint } from "../model/geometry";
 import { textBoxScreenRect } from "./overlay";
@@ -36,10 +36,15 @@ describe("textBoxScreenRect", () => {
     });
   });
 
-  it("produces a bounding box for a rotated page (90)", () => {
-    const rotated: PageGeometry = { ...page, rotation: 90 };
-    const rect = textBoxScreenRect(box(), rotated, { scale: 2 } as Viewport);
-    expect(rect.width).toBeCloseTo(40, 6);
-    expect(rect.height).toBeCloseTo(480, 6);
+  it.each([90, 180, 270])("stays wide as displayed on a page rotated %i", (rotation) => {
+    const rotated: PageGeometry = { ...page, rotation };
+    const viewport: Viewport = { scale: 2 };
+    const rect = textBoxScreenRect(box(), rotated, viewport);
+    expect(rect.width).toBeCloseTo(480, 6);
+    expect(rect.height).toBeCloseTo(40, 6);
+    // The origin is the box's bottom-left corner as displayed.
+    const anchor = modelToScreen(box().origin, rotated, viewport);
+    expect(rect.left).toBeCloseTo(anchor.x, 6);
+    expect(rect.top + rect.height).toBeCloseTo(anchor.y, 6);
   });
 });

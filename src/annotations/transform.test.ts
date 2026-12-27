@@ -9,8 +9,11 @@ import {
   moveStamp,
   moveTextBox,
   resizeTextBox,
+  textBoxScreenRect,
   nudgeFromKey,
   scaleStamp,
+  snapBoxOf,
+  snapMovedTextBox,
   snapResizedTextBox,
   snapScaledStampBox,
 } from "./transform";
@@ -122,7 +125,7 @@ describe("scaleStamp", () => {
     const original = stamp();
     const ratio = original.width / original.height;
     // Drag the handle right 30 user units at scale 1: width 150 -> 180 (x1.2).
-    const scaled = scaleStamp(original, screenPoint(0, 0), screenPoint(30, 0), page, { scale: 1 });
+    const scaled = scaleStamp(original, screenPoint(0, 0), screenPoint(30, 0), { scale: 1 });
 
     expect(scaled.width).toBeCloseTo(180);
     expect(scaled.height).toBeCloseTo(90);
@@ -131,7 +134,7 @@ describe("scaleStamp", () => {
   });
 
   it("clamps to a minimum width and never inverts", () => {
-    const scaled = scaleStamp(stamp(), screenPoint(0, 0), screenPoint(-9999, 0), page, {
+    const scaled = scaleStamp(stamp(), screenPoint(0, 0), screenPoint(-9999, 0), {
       scale: 1,
     });
     expect(scaled.width).toBeGreaterThan(0);
@@ -220,15 +223,68 @@ describe("snap adapters respect the minimum box size", () => {
     // which would give width 7 — under the 8pt floor. Must clamp.
     const original = { ...box(), origin: userSpacePoint(3, 50), width: 20, height: 24 };
     const resized = { ...box(), origin: userSpacePoint(3, 50), width: 4, height: 24 };
-    const snapped = snapResizedTextBox(original, resized, []);
+    const snapped = snapResizedTextBox(original, resized, [], page);
     expect(snapped.width).toBeGreaterThanOrEqual(8);
   });
 
   it("snapScaledStampBox clamps to the minimum width and preserves the aspect ratio", () => {
     // ratio 0.5; right edge 7 snaps to grid 10 → width 7 (< 8). Clamp, keep ratio.
     const scaled = { ...stamp(), origin: userSpacePoint(3, 50), width: 4, height: 2 };
-    const snapped = snapScaledStampBox(scaled, []);
+    const snapped = snapScaledStampBox(scaled, [], page);
     expect(snapped.width).toBeGreaterThanOrEqual(8);
     expect(snapped.height / snapped.width).toBeCloseTo(0.5);
+  });
+});
+
+describe.each([90, 180, 270])("on a page rotated %i", (rotation) => {
+  const rotated: PageGeometry = { ...page, rotation };
+  const viewport: Viewport = { scale: 2 };
+  const drag = (dx: number, dy: number) =>
+    [screenPoint(300, 300), screenPoint(300 + dx, 300 + dy)] as const;
+
+  it("moves a text box by exactly the screen drag", () => {
+    const before = textBoxScreenRect(box(), rotated, viewport);
+    const moved = moveTextBox(box(), ...drag(40, 20), rotated, viewport);
+    const after = textBoxScreenRect(moved, rotated, viewport);
+    expect(after.left).toBeCloseTo(before.left + 40);
+    expect(after.top).toBeCloseTo(before.top + 20);
+  });
+
+  it("resizes with the handle, keeping the displayed top-left corner", () => {
+    const before = textBoxScreenRect(box(), rotated, viewport);
+    const resized = resizeTextBox(box(), ...drag(40, 20), rotated, viewport);
+    const after = textBoxScreenRect(resized, rotated, viewport);
+    expect(resized.width).toBeCloseTo(220);
+    expect(resized.height).toBeCloseTo(34);
+    expect(after.left).toBeCloseTo(before.left);
+    expect(after.top).toBeCloseTo(before.top);
+  });
+
+  it("scales a stamp with a rightward drag", () => {
+    const scaled = scaleStamp(stamp(), ...drag(60, 0), viewport);
+    expect(scaled.width).toBeCloseTo(180);
+    expect(scaled.height).toBeCloseTo(90);
+  });
+
+  it("snaps a moved box's displayed left edge to a neighbour's", () => {
+    const neighbour = { ...box(), id: "t2" };
+    // 4 screen px (2pt) right of the neighbour and well clear below it.
+    const near = moveTextBox(neighbour, ...drag(4, 160), rotated, viewport);
+    const snapped = snapMovedTextBox(near, [snapBoxOf(neighbour, rotated)], rotated);
+    expect(textBoxScreenRect(snapped, rotated, viewport).left).toBeCloseTo(
+      textBoxScreenRect(neighbour, rotated, viewport).left,
+    );
+    expect([snapped.width, snapped.height]).toEqual([200, 24]);
+  });
+
+  it("snaps a resized box without moving its anchored corner", () => {
+    const original = box();
+    const resized = resizeTextBox(original, ...drag(6, 0), rotated, viewport);
+    const snapped = snapResizedTextBox(original, resized, [], rotated);
+    const before = textBoxScreenRect(original, rotated, viewport);
+    const after = textBoxScreenRect(snapped, rotated, viewport);
+    expect(after.left).toBeCloseTo(before.left);
+    expect(after.top).toBeCloseTo(before.top);
+    expect(snapped.width).toBeCloseTo(200); // 203 pulled back to the grid line
   });
 });

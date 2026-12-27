@@ -109,3 +109,22 @@ test("formatting and moving a box by keyboard after typing saves its text", asyn
   await page.keyboard.press("Alt+ArrowRight");
   expect((await saveAndRead(page)).map((t) => t.str)).toContain("Hello");
 });
+
+test("a text box on a rotated page is upright in the editor and the saved file", async ({
+  page,
+}) => {
+  await openFixture(page, "rotated-90.pdf");
+  await addTextBox(page, 160, 160);
+  await page.keyboard.type("Hello");
+
+  const box = (await page.locator(".text-box").boundingBox())!;
+  const pageBox = (await page.locator(".page-container").first().boundingBox())!;
+  expect(box.width).toBeGreaterThan(box.height); // wide, not a tall sliver
+
+  const saved = (await saveAndRead(page)).find((t) => t.str === "Hello")!;
+  expect(saved.direction[0]).toBeCloseTo(1); // reads left to right as displayed
+  expect(saved.direction[1]).toBeCloseTo(0);
+  const scale = 1.25; // the app's opening zoom
+  expect(Math.abs(saved.x - (box.x - pageBox.x) / scale)).toBeLessThan(2);
+  expect(Math.abs(saved.y - (box.y + box.height - pageBox.y) / scale)).toBeLessThan(2);
+});

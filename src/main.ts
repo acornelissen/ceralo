@@ -120,7 +120,7 @@ import {
 } from "./annotations/inkOverlay";
 import { createInkFromPath } from "./annotations/ink";
 import { attachTextToolbar } from "./annotations/toolbar";
-import type { SnapBox } from "./annotations/transform";
+import { snapBoxOf, type SnapBox } from "./annotations/transform";
 import { listFormFields, type FormField } from "./forms/fields";
 import { applyFieldValue, bindFieldControl, buildFieldControl } from "./forms/overlay";
 import { hasXfa } from "./forms/xfa";
@@ -781,13 +781,13 @@ function placeFormControls(viewer: Viewer, page: RenderedPage, geometry: PageGeo
  * neighbours where they are now, including keyboard nudges that commit without
  * a re-render.
  */
-function snapSiblings(viewer: Viewer, pageIndex: number, selfId: string): SnapBox[] {
+function snapSiblings(viewer: Viewer, page: PageGeometry, selfId: string): SnapBox[] {
   return (viewer.model?.annotations ?? [])
     .filter(
       (a): a is TextBox | SignatureStamp =>
-        a.page === pageIndex && a.id !== selfId && (a.kind === "text" || a.kind === "signature"),
+        a.page === page.index && a.id !== selfId && (a.kind === "text" || a.kind === "signature"),
     )
-    .map((a) => ({ x: a.origin.x, y: a.origin.y, width: a.width, height: a.height }));
+    .map((a) => snapBoxOf(a, page));
 }
 
 /** Remove an annotation from the model and re-render; shared by text and stamps. */
@@ -825,7 +825,7 @@ function placeTextBoxes(viewer: Viewer, page: RenderedPage, geometry: PageGeomet
       commit(updated);
       void rerender(viewer);
     };
-    const siblings = (): SnapBox[] => snapSiblings(viewer, page.index, annotation.id);
+    const siblings = (): SnapBox[] => snapSiblings(viewer, geometry, annotation.id);
     bindTextBoxDrag(control, latest, geometry, viewport, commitAndRerender, siblings);
     bindTextBoxResize(control, latest, geometry, viewport, commitAndRerender, siblings);
     // Keyboard nudge repositions the control live and commits without a
@@ -873,7 +873,7 @@ function placeStamps(viewer: Viewer, page: RenderedPage, geometry: PageGeometry)
       viewer.model?.annotations.find(
         (a): a is SignatureStamp => a.kind === "signature" && a.id === annotation.id,
       ) ?? annotation;
-    const siblings = (): SnapBox[] => snapSiblings(viewer, page.index, annotation.id);
+    const siblings = (): SnapBox[] => snapSiblings(viewer, geometry, annotation.id);
     bindStampDrag(control, latest, geometry, viewport, commitAndRerender, siblings);
     bindStampScale(control, latest, geometry, viewport, commitAndRerender, siblings);
     // Keyboard nudge commits live without a re-render, keeping the stamp focused.

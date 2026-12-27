@@ -4,20 +4,20 @@ import { screenPoint } from "../model/geometry";
 import { positionElement as position } from "../overlay/position";
 import { onHandleDrag } from "../annotations/drag";
 import {
-  annotationScreenRect,
   growStamp,
   moveStamp,
   nudgeFromKey,
   scaleStamp,
   snapMovedStamp,
   snapScaledStampBox,
+  uprightScreenRect,
   type SnapBox,
 } from "../annotations/transform";
 import { pngBytesToDataUrl } from "./pad";
 
 // The signature-stamp overlay: a positioned image drawn over the rendered page.
 // Like the text overlay it holds no state of its own — placed through the one
-// coordinate seam (annotationScreenRect) and every move, scale (m4-4) and delete
+// coordinate seam (uprightScreenRect) and every move, scale (m4-4) and delete
 // routes back to the model. The container carries a move grip, resize handle and
 // delete button so the chrome matches the text boxes.
 
@@ -39,10 +39,7 @@ export function buildStampControl(
   container.tabIndex = 0;
   container.setAttribute("role", "group");
   container.setAttribute("aria-label", "Signature annotation");
-  position(
-    container,
-    annotationScreenRect(stamp.origin, stamp.width, stamp.height, page, viewport),
-  );
+  position(container, uprightScreenRect(stamp, page, viewport));
 
   const grip = document.createElement("div");
   grip.className = "stamp-grip";
@@ -121,7 +118,7 @@ export function bindStampDrag(
       let moved = moveStamp(latest(), from, to, page, viewport);
       // Snap to the grid/neighbours unless the user holds Alt for fine control.
       if (siblings && !event.altKey) {
-        moved = snapMovedStamp(moved, siblings());
+        moved = snapMovedStamp(moved, siblings(), page);
       }
       onMove(moved);
     },
@@ -160,8 +157,8 @@ export function bindStampScale(
       container.style.height = `${next * ratio}px`;
     },
     (from, to, event) => {
-      const scaled = scaleStamp(latest(), from, to, page, viewport);
-      onScale(siblings && !event.altKey ? snapScaledStampBox(scaled, siblings()) : scaled);
+      const scaled = scaleStamp(latest(), from, to, viewport);
+      onScale(siblings && !event.altKey ? snapScaledStampBox(scaled, siblings(), page) : scaled);
     },
   );
 }
@@ -201,10 +198,7 @@ export function bindStampKeyboard(
     } else {
       current = growStamp(stamp, nudge.dw !== 0 ? nudge.dw : nudge.dh);
     }
-    position(
-      container,
-      annotationScreenRect(current.origin, current.width, current.height, page, viewport),
-    );
+    position(container, uprightScreenRect(current, page, viewport));
     onChange(current);
   });
 }

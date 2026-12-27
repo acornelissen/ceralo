@@ -24,17 +24,13 @@ function normalizeRotation(rotation: number): number {
   return ((rotation % 360) + 360) % 360;
 }
 
-/** Build the affine matrix [a, b, c, d, e, f] mapping user space to screen. */
-function viewportMatrix(page: PageGeometry, viewport: Viewport): Matrix {
-  const { width, height } = page;
-  const scale = viewport.scale;
-
-  // Rotation sub-matrix, matching pdf.js PageViewport.
+/** The rotation part [a, b, c, d] of the matrix, matching pdf.js PageViewport. */
+function rotationMatrix(rotation: number): readonly [number, number, number, number] {
   let ra = 1;
   let rb = 0;
   let rc = 0;
   let rd = -1;
-  switch (normalizeRotation(page.rotation)) {
+  switch (normalizeRotation(rotation)) {
     case 90:
       ra = 0;
       rb = 1;
@@ -56,6 +52,14 @@ function viewportMatrix(page: PageGeometry, viewport: Viewport): Matrix {
     default:
       break;
   }
+  return [ra, rb, rc, rd];
+}
+
+/** Build the affine matrix [a, b, c, d, e, f] mapping user space to screen. */
+function viewportMatrix(page: PageGeometry, viewport: Viewport): Matrix {
+  const { width, height } = page;
+  const scale = viewport.scale;
+  const [ra, rb, rc, rd] = rotationMatrix(page.rotation);
 
   const centerX = width / 2;
   const centerY = height / 2;
@@ -92,4 +96,36 @@ export function screenToModel(
   const dx = point.x - e;
   const dy = point.y - f;
   return userSpacePoint((d * dx - c * dy) / determinant, (-b * dx + a * dy) / determinant);
+}
+
+// Text boxes and signatures have a "right way up": their width and height are
+// measured along the page as displayed, not along the unrotated user-space axes.
+// These helpers give that displayed frame. On an unrotated page it is user space.
+
+/** A direction in user space. */
+export interface Direction {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** The unit vectors that point right and up on the page as displayed. */
+export function displayAxes(rotation: number): { right: Direction; up: Direction } {
+  const [a, b, c, d] = rotationMatrix(rotation);
+  // Screen x grows along (a, c) and screen y, which points down, along (b, d).
+  // Adding 0 turns -0 into 0.
+  return { right: { x: a + 0, y: c + 0 }, up: { x: 0 - b, y: 0 - d } };
+}
+
+/** The user-space point `right` along and `up` from `origin`, as displayed. */
+export function offsetAsDisplayed(
+  origin: UserSpacePoint,
+  right: number,
+  up: number,
+  rotation: number,
+): UserSpacePoint {
+  const axes = displayAxes(rotation);
+  return userSpacePoint(
+    origin.x + right * axes.right.x + up * axes.up.x,
+    origin.y + right * axes.right.y + up * axes.up.y,
+  );
 }

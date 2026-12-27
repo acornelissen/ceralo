@@ -236,7 +236,7 @@ export function bindTextBoxDrag(
       let moved = moveTextBox(latest(), from, to, page, viewport);
       // Snap to the grid/neighbours unless the user holds Alt for fine control.
       if (siblings && !event.altKey) {
-        moved = snapMovedTextBox(moved, siblings());
+        moved = snapMovedTextBox(moved, siblings(), page);
       }
       onMove(moved);
     },
@@ -275,7 +275,9 @@ export function bindTextBoxResize(
     (from, to, event) => {
       const box = latest();
       const resized = resizeTextBox(box, from, to, page, viewport);
-      onResize(siblings && !event.altKey ? snapResizedTextBox(box, resized, siblings()) : resized);
+      onResize(
+        siblings && !event.altKey ? snapResizedTextBox(box, resized, siblings(), page) : resized,
+      );
     },
   );
 }

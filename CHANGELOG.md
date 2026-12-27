@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Some PDFs show form fields that their internal field list leaves out. Values
   typed into those fields were dropped on save without a word. They are now
   saved, and if a value ever can't be, the save stops and says which field.
+- Text boxes and signatures on rotated pages were sideways or upside down, both
+  in the editor and in the saved file. They now match the page as you see it.
 
 ## [1.1.0] - 2026-12-18
 
