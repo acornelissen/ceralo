@@ -29,15 +29,22 @@ GitHub release for you to review and publish.
    Apple Silicon binary) and creates a **draft** release named
    `Ceralo vX.Y.Z` with the installers attached.
 7. Open the draft and write the release notes: paste the changelog section,
-   then append the **install instructions for the unsigned binaries** (per-OS
-   steps for clearing Gatekeeper/SmartScreen — keep them in sync with the
-   "Install" section of the [README](README.md)). Confirm the assets are present
-   for all three OSes, then **Publish**.
+   then append the **install instructions** (keep them in sync with the "Install"
+   section of the [README](README.md), including the SmartScreen steps for the
+   unsigned Windows installers). Confirm the assets are present for all three
+   OSes. Download the `.dmg` and check that Apple accepts it and the app inside:
+
+   ```
+   spctl -a -vv -t open --context context:primary-signature Ceralo_X.Y.Z_universal.dmg
+   spctl -a -vv -t exec /Volumes/Ceralo/Ceralo.app
+   ```
+
+   Both should say `accepted` and `source=Notarized Developer ID`. Then **Publish**.
 
 ## macOS signing and notarization secrets
 
-The Release workflow signs and notarizes the macOS bundle **when the signing
-secrets are present**. If any are missing the build still succeeds but produces
+The Release workflow signs and notarizes the macOS app and its disk image **when the
+signing secrets are present**. If any are missing the build still succeeds but produces
 an unsigned, un-notarized bundle (Gatekeeper warns on first launch). The secrets
 are all-or-nothing: add the full set together. Set them under the repo's
 **Settings → Secrets and variables → Actions**.

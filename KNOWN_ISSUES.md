@@ -3,18 +3,14 @@
 Ceralo is deliberately small. These are the gaps we know about, with
 workarounds where they exist.
 
-## Unsigned binaries
+## Unsigned Windows installers
 
-Binary code-signing and notarization are not done yet.
+Windows builds are not code-signed yet, so SmartScreen may warn. Choose **More
+info**, then **Run anyway**, or build from source if you would rather not rely on
+an unsigned binary.
 
-- **macOS:** builds are not notarized, so Gatekeeper shows a warning on first
-  launch. Open it with right-click (or Control-click) on the app and choose
-  **Open**, then confirm; or clear the quarantine attribute with
-  `xattr -dr com.apple.quarantine /Applications/Ceralo.app`.
-- **Windows:** builds are unsigned, so SmartScreen may warn. Choose **More
-  info**, then **Run anyway**.
-
-Build from source if you would rather not rely on a prebuilt binary.
+macOS builds are signed with a Developer ID and notarized by Apple from 1.1.0
+onwards. Earlier releases are not, and Gatekeeper warns about them.
 
 ## Encrypted PDFs
 

@@ -15,7 +15,7 @@ choice; text markup (highlight, underline, strikethrough); sticky-note comments;
 (rectangle, ellipse, line, arrow, with an optional fill); freehand ink; and drawn or
 imported signatures, with reuse and a saved-signature manager. Plus selectable text with
 copy; find-in-document; a custom right-click menu; keyboard move/resize of annotations
-with snapping; undo/redo; printing; and flatten-on-export. Binary signing and notarization are the
+with snapping; undo/redo; printing; and flatten-on-export. Signing the Windows installers is the
 main remaining gap. See the build plan in the [beads](https://github.com/gastownhall/beads)
 tracker under `.beads/` (`bd ready` to list available work), the [changelog](CHANGELOG.md)
 for release history, and [KNOWN_ISSUES.md](KNOWN_ISSUES.md) for current limitations.
@@ -52,23 +52,17 @@ reuse):
 ## Install
 
 Prebuilt installers for macOS, Windows and Linux are attached to every
-[release](https://github.com/acornelissen/ceralo/releases/latest). They are
-**not yet code-signed or notarized**, so your OS will warn on first launch — the
-steps below clear that once. Signing is planned; see
-[KNOWN_ISSUES.md](KNOWN_ISSUES.md). Prefer to build it yourself? See
-[Build](#build).
+[release](https://github.com/acornelissen/ceralo/releases/latest). Prefer to
+build it yourself? See [Build](#build).
 
-**macOS** (`.dmg`) — open the disk image and drag Ceralo into Applications.
-Gatekeeper blocks the unsigned app on first launch; do one of:
+**macOS** (`.dmg`, universal for Intel and Apple Silicon): open the disk image and
+drag Ceralo into Applications. The app is signed with a Developer ID and notarized
+by Apple.
 
-- Right-click (Control-click) Ceralo in Applications → **Open** → **Open**. On
-  macOS 15+ you may instead need **System Settings → Privacy & Security → Open
-  Anyway** after the first attempt.
-- Or clear the quarantine flag in Terminal:
-  `xattr -dr com.apple.quarantine /Applications/Ceralo.app`
-
-**Windows** (`.msi` or `_x64-setup.exe`) — run the installer. If SmartScreen
-shows "Windows protected your PC", click **More info → Run anyway**.
+**Windows** (`.msi` or `_x64-setup.exe`): run the installer. It is **not yet
+code-signed**, so if SmartScreen shows "Windows protected your PC", click **More
+info**, then **Run anyway**. Signing is planned; see
+[KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 **Linux** — pick the package for your distribution:
 
@@ -106,9 +100,9 @@ Rust unit tests for the Tauri commands live in `src-tauri` and run with `cargo t
 npm run tauri build   # produce a platform bundle in src-tauri/target
 ```
 
-Binary code-signing and notarization are not done yet: macOS builds are unnotarized
-(Gatekeeper warning) and Windows builds are unsigned (SmartScreen warning). See
-[KNOWN_ISSUES.md](KNOWN_ISSUES.md) for the launch workarounds and other limitations.
+Released macOS builds are signed and notarized; Windows builds are unsigned for now
+(SmartScreen warning). A bundle you build yourself is unsigned unless you supply your
+own certificate. See [KNOWN_ISSUES.md](KNOWN_ISSUES.md) for this and other limitations.
 
 ## License
 

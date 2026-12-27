@@ -29,8 +29,9 @@ properties worth knowing when assessing a report:
   and saved-signature ids are validated before any filesystem access.
 - Reusable signatures are stored locally (owner-only on macOS/Linux); they never
   leave the device. See [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
-- Release binaries are currently **unsigned and unnotarized** — this is a known
-  gap, documented in [KNOWN_ISSUES.md](KNOWN_ISSUES.md), not a vulnerability.
+- macOS releases are signed and notarized. Windows installers are currently
+  **unsigned**. This is a known gap, documented in
+  [KNOWN_ISSUES.md](KNOWN_ISSUES.md), not a vulnerability.
 
-Reports that depend only on bypassing the OS "unidentified developer" warnings
-on unsigned builds are out of scope until code-signing lands.
+Reports that depend only on bypassing the SmartScreen warning on unsigned Windows
+builds are out of scope until Windows code-signing lands.
