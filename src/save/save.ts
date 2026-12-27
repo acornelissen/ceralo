@@ -2,10 +2,13 @@ import {
   BlendMode,
   LineCapStyle,
   PDFCheckBox,
+  PDFDict,
   PDFDocument,
   PDFDropdown,
+  PDFName,
   PDFOptionList,
   PDFRadioGroup,
+  PDFRef,
   PDFString,
   PDFTextField,
   rgb,
@@ -66,6 +69,17 @@ export class EncryptedSaveError extends Error {
 }
 
 /**
+ * A filled field the PDF's form does not hold, even after relistFields. Saving
+ * is refused: carrying on would drop what the user typed and still say "Saved".
+ */
+export class MissingFieldError extends Error {
+  constructor(fieldName: string) {
+    super(`the field "${fieldName}" is missing from this PDF's form, so its value can't be saved.`);
+    this.name = "MissingFieldError";
+  }
+}
+
+/**
  * Whether a PDF is encrypted. Used to refuse saving encrypted documents, since
  * pdf-lib cannot rewrite their content.
  */
@@ -86,12 +100,57 @@ function selectRadio(group: PDFRadioGroup, value: string): void {
   }
 }
 
+/**
+ * The top of the field tree a widget belongs to, or null if it has none that the
+ * form could list. The PDF is untrusted, so a /Parent loop counts as none.
+ */
+function rootField(doc: PDFDocument, widget: PDFRef): PDFRef | null {
+  const seen = new Set<PDFRef>(); // PDFRef instances are interned per object
+  let ref = widget;
+  for (;;) {
+    const dict = doc.context.lookup(ref);
+    if (seen.has(ref) || !(dict instanceof PDFDict)) {
+      return null;
+    }
+    seen.add(ref);
+    const parent = dict.get(PDFName.of("Parent"));
+    if (!(parent instanceof PDFRef)) {
+      return ref;
+    }
+    ref = parent;
+  }
+}
+
+/**
+ * Add the fields whose widgets are on the pages but which the form's /Fields
+ * leaves out. Some producers write such files (even with /Fields empty). Viewers
+ * go by the page, so the fields look fillable, but pdf-lib only sees the list.
+ */
+function relistFields(doc: PDFDocument, form: PDFForm): void {
+  const listed = new Set(form.acroForm.getFields().map(([, ref]) => ref));
+  for (const page of doc.getPages()) {
+    for (const entry of page.node.Annots()?.asArray() ?? []) {
+      const widget = entry instanceof PDFRef ? doc.context.lookup(entry) : undefined;
+      if (
+        !(entry instanceof PDFRef) ||
+        !(widget instanceof PDFDict) ||
+        widget.get(PDFName.of("Subtype")) !== PDFName.of("Widget")
+      ) {
+        continue;
+      }
+      const root = rootField(doc, entry);
+      if (root && !listed.has(root)) {
+        listed.add(root);
+        form.acroForm.addField(root);
+      }
+    }
+  }
+}
+
 function applyFieldValue(form: PDFForm, { fieldName, value }: FieldValue): void {
-  let field;
-  try {
-    field = form.getField(fieldName);
-  } catch {
-    return; // field no longer present; ignore stale value
+  const field = form.getFieldMaybe(fieldName);
+  if (!field) {
+    throw new MissingFieldError(fieldName);
   }
 
   if (field instanceof PDFTextField) {
@@ -348,6 +407,9 @@ export async function saveModel(
 
   if (model.fieldValues.length > 0 || options.flatten) {
     const form = doc.getForm();
+    if (options.flatten || model.fieldValues.some((f) => !form.getFieldMaybe(f.fieldName))) {
+      relistFields(doc, form);
+    }
     for (const fieldValue of model.fieldValues) {
       applyFieldValue(form, fieldValue);
     }

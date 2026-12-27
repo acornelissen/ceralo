@@ -5,6 +5,14 @@ All notable changes to Ceralo are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Some PDFs show form fields that their internal field list leaves out. Values
+  typed into those fields were dropped on save without a word. They are now
+  saved, and if a value ever can't be, the save stops and says which field.
+
 ## [1.1.0] - 2026-12-18
 
 ### Added

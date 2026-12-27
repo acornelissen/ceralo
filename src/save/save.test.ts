@@ -2,10 +2,11 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
+import { PDFDict, PDFDocument, PDFName, type PDFRef } from "pdf-lib";
 import { addAnnotation, createModel, setFieldValue } from "../model/document";
 import { userSpacePoint } from "../model/geometry";
 import { loadPdfDocument } from "../pdf/document";
-import { EncryptedSaveError, hexToRgb, isEncryptedPdf, saveModel } from "./save";
+import { EncryptedSaveError, hexToRgb, isEncryptedPdf, MissingFieldError, saveModel } from "./save";
 
 // A 1x1 transparent PNG; drawImage sets the displayed box, so pixel size is moot.
 const PNG_1x1 =
@@ -809,5 +810,67 @@ describe("hexToRgb", () => {
     const saved = await saveModel(model);
     expect(saved).toBeInstanceOf(Uint8Array);
     expect(model.sourceBytes).toBe(original);
+  });
+});
+
+describe("saveModel with fields the form does not list", () => {
+  /** A text field and a checkbox on the page whose /AcroForm /Fields is empty. */
+  async function unlistedForm(edit?: (doc: PDFDocument) => void): Promise<Uint8Array> {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([400, 300]);
+    const form = doc.getForm();
+    form
+      .createTextField("root.row.from")
+      .addToPage(page, { x: 40, y: 200, width: 200, height: 20 });
+    form.createCheckBox("root.agree").addToPage(page, { x: 40, y: 150, width: 15, height: 15 });
+    form.acroForm.dict.set(PDFName.of("Fields"), doc.context.obj([]));
+    edit?.(doc);
+    return doc.save();
+  }
+
+  it("saves values into fields only the pages know about", async () => {
+    let model = createModel(await unlistedForm());
+    model = setFieldValue(model, "root.row.from", "Oslo");
+    model = setFieldValue(model, "root.agree", true);
+
+    const saved = await saveModel(model);
+
+    expect(await fieldValues(saved)).toEqual({ "root.row.from": "Oslo", "root.agree": "Yes" });
+    // Listed again, once: the shared root is one entry, not one per widget.
+    const reopened = await PDFDocument.load(saved);
+    expect(reopened.getForm().acroForm.getFields()).toHaveLength(1);
+  });
+
+  it("bakes unlisted fields into a flattened export", async () => {
+    const model = setFieldValue(createModel(await unlistedForm()), "root.row.from", "Oslo");
+    const flattened = await saveModel(model, { flatten: true });
+    expect(await allText(flattened)).toContain("Oslo");
+    expect(await fieldValues(flattened)).toEqual({});
+  });
+
+  it("refuses to save when a filled field cannot be found", async () => {
+    const model = setFieldValue(createModel(fixture("acroform.pdf")), "text.gone", "lost?");
+    await expect(saveModel(model)).rejects.toBeInstanceOf(MissingFieldError);
+    await expect(saveModel(model)).rejects.toThrow("text.gone");
+  });
+
+  it("refuses, rather than hangs, when the field tree loops back on itself", async () => {
+    const looped = await unlistedForm((doc) => {
+      const parentOf = (ref: PDFRef) =>
+        doc.context.lookup(ref, PDFDict).get(PDFName.of("Parent")) as PDFRef;
+      const widget = doc.getPage(0).node.Annots()!.get(0) as PDFRef;
+      const row = parentOf(parentOf(widget));
+      const root = parentOf(row);
+      doc.context.lookup(root, PDFDict).set(PDFName.of("Parent"), row);
+    });
+    const model = setFieldValue(createModel(looped), "root.row.from", "Oslo");
+    await expect(saveModel(model)).rejects.toBeInstanceOf(MissingFieldError);
+  });
+
+  it("leaves a healthy form's field list alone", async () => {
+    const before = (await PDFDocument.load(fixture("acroform.pdf"))).getForm().acroForm;
+    const model = setFieldValue(createModel(fixture("acroform.pdf")), "text.fullName", "Ada");
+    const after = (await PDFDocument.load(await saveModel(model))).getForm().acroForm;
+    expect(after.getFields()).toHaveLength(before.getFields().length);
   });
 });
