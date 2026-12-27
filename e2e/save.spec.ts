@@ -128,3 +128,45 @@ test("a text box on a rotated page is upright in the editor and the saved file",
   expect(Math.abs(saved.x - (box.x - pageBox.x) / scale)).toBeLessThan(2);
   expect(Math.abs(saved.y - (box.y + box.height - pageBox.y) / scale)).toBeLessThan(2);
 });
+
+test("a second quick save lands after the first, so the newest edits are on disk", async ({
+  page,
+}) => {
+  await openFixture(page, "two-page.pdf");
+  // A backend whose first write is slow: the file holds whichever write ends last.
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      __saved: number[] | null;
+      __writes: number;
+      __TAURI_INTERNALS__: { invoke: (cmd: string, args?: { bytes?: number[] }) => unknown };
+    };
+    const invoke = w.__TAURI_INTERNALS__.invoke;
+    let calls = 0;
+    w.__writes = 0;
+    w.__TAURI_INTERNALS__.invoke = async (cmd, args) => {
+      if (cmd !== "save_pdf") return invoke(cmd, args);
+      calls += 1;
+      if (calls === 1) await new Promise((resolve) => setTimeout(resolve, 1000));
+      w.__saved = args?.bytes ?? null;
+      w.__writes += 1;
+      return null;
+    };
+  });
+  const mac = await page.evaluate(() => navigator.userAgent.includes("Mac"));
+  const shortcut = mac ? "Meta+s" : "Control+s";
+
+  await addTextBox(page, 160, 160);
+  await page.keyboard.type("First");
+  await page.keyboard.press(shortcut);
+  await page.keyboard.type("Second");
+  await page.keyboard.press(shortcut);
+
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __writes: number }).__writes))
+    .toBe(2);
+  const bytes = await page.evaluate(() => (window as unknown as { __saved: number[] }).__saved);
+  const doc = await getDocument({ data: new Uint8Array(bytes), verbosity: 0 }).promise;
+  const { items } = await (await doc.getPage(1)).getTextContent();
+  expect(items.map((item) => ("str" in item ? item.str : ""))).toContain("FirstSecond");
+  await expect(page.locator("#save")).toHaveAttribute("data-dirty", "false");
+});

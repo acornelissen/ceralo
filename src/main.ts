@@ -143,6 +143,7 @@ import "./pdf/textlayer.css";
 import "./pdf/textlayer.overrides.css"; // must load after textlayer.css to win
 import { isEncryptedPdf, saveModel, type SaveOptions } from "./save/save";
 import type { TextFontFamilies } from "./save/font";
+import { createTaskQueue, type TaskQueue } from "./save/queue";
 import { printDocument } from "./print/print";
 import { clampScale, fitToWidthScale, stepZoom, zoomByDelta } from "./pdf/zoom";
 
@@ -233,6 +234,8 @@ interface Viewer {
   focusAnnotationId: string | null;
   // Undo/redo stack of model snapshots; present mirrors `model`.
   history: History | null;
+  // Runs saves one at a time, so a slow one can't overwrite a newer one.
+  saveQueue: TaskQueue;
   // True when the open document is encrypted; saving is disabled for it.
   encrypted: boolean;
   // Observes page placeholders to render/free pages as they near the viewport.
@@ -1458,10 +1461,10 @@ async function setDocument(
 ): Promise<void> {
   const pages = await capturePageGeometry(doc);
   viewer.doc = doc;
+  viewer.path = path; // with the model, so a save never pairs one file's edits with another's path
   viewer.model = withPages(createModel(bytes), pages);
   viewer.history = createHistory(viewer.model); // fresh history per document
   viewer.fields = await listFormFields(doc);
-  viewer.path = path;
   viewer.encrypted = await isEncryptedPdf(bytes);
   closeSearch(viewer); // a fresh document starts with no active search
   viewer.search = emptySearch();
@@ -2106,36 +2109,60 @@ function notifySaved(viewer: Viewer): void {
   }
 }
 
+/**
+ * Write the document once any earlier save has finished. `write` returns the
+ * path written to, or null if the user cancelled. It gets the model and path as
+ * they are when its turn comes, unless another document was opened while it
+ * waited: then it still gets the ones the user asked to save.
+ */
+async function queueWrite(
+  viewer: Viewer,
+  write: (model: DocumentModel, path: string | null) => Promise<string | null>,
+): Promise<void> {
+  const { doc, model: requestedModel, path: requestedPath } = viewer;
+  await viewer.saveQueue(async () => {
+    const stillOpen = viewer.doc === doc;
+    const written = stillOpen ? viewer.model : requestedModel;
+    if (!written) {
+      return;
+    }
+    const path = await write(written, stillOpen ? viewer.path : requestedPath);
+    if (!path) {
+      return; // user cancelled the dialog
+    }
+    if (viewer.doc !== doc) {
+      notify(viewer, "Saved.", "success"); // the document now open was not touched
+      return;
+    }
+    viewer.path = path;
+    markViewerSaved(viewer, written);
+    updateSaveDirty(viewer);
+    notifySaved(viewer);
+  });
+}
+
 async function save(viewer: Viewer): Promise<void> {
   if (!viewer.model || blockedByEncryption(viewer)) {
     return;
   }
-  if (!viewer.path) {
-    await saveAs(viewer);
-    return;
-  }
-  const written = viewer.model;
-  const bytes = await projectBytes(written);
-  await invoke("save_pdf", { path: viewer.path, bytes: Array.from(bytes) });
-  markViewerSaved(viewer, written);
-  updateSaveDirty(viewer);
-  notifySaved(viewer);
+  await queueWrite(viewer, async (model, path) => {
+    const bytes = Array.from(await projectBytes(model));
+    if (!path) {
+      return invoke<string | null>("save_pdf_as", { bytes });
+    }
+    await invoke("save_pdf", { path, bytes });
+    return path;
+  });
 }
 
 async function saveAs(viewer: Viewer): Promise<void> {
   if (!viewer.model || blockedByEncryption(viewer)) {
     return;
   }
-  const written = viewer.model;
-  const bytes = await projectBytes(written);
-  const path = await invoke<string | null>("save_pdf_as", { bytes: Array.from(bytes) });
-  if (!path) {
-    return; // user cancelled the dialog
-  }
-  viewer.path = path;
-  markViewerSaved(viewer, written);
-  updateSaveDirty(viewer);
-  notifySaved(viewer);
+  await queueWrite(viewer, async (model) => {
+    const bytes = Array.from(await projectBytes(model));
+    return invoke<string | null>("save_pdf_as", { bytes });
+  });
 }
 
 window.addEventListener("DOMContentLoaded", () => {
@@ -2184,6 +2211,7 @@ window.addEventListener("DOMContentLoaded", () => {
     pageObserver: null,
     pageRatios: new Map(),
     textLayers: new Map(),
+    saveQueue: createTaskQueue(),
     pages: [],
     search: emptySearch(),
     searchSeq: 0,
