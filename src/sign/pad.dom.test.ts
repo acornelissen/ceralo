@@ -41,6 +41,9 @@ describe("createSignaturePad", () => {
 
   it("is no longer empty once a stroke is drawn, and clears back to empty", () => {
     const pad = createSignaturePad(300, 150);
+    // Capturing needs a pointer that is really down, which a synthetic event is
+    // not: jsdom 31 throws here, as browsers do.
+    pad.element.setPointerCapture = () => {};
     pad.element.dispatchEvent(pointer("pointerdown", 10, 10));
     pad.element.dispatchEvent(pointer("pointermove", 40, 40));
     pad.element.dispatchEvent(pointer("pointerup", 40, 40));
