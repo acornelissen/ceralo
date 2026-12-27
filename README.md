@@ -9,7 +9,7 @@ no accounts, no cloud, no telemetry.
 
 ## Status
 
-Active development; latest release 1.1.1. Working today: AcroForm filling; formatted
+Active development; latest release 1.1.2. Working today: AcroForm filling; formatted
 free-text annotations with bold/italic/colour/alignment and a sans/serif/mono font
 choice; text markup (highlight, underline, strikethrough); sticky-note comments; shapes
 (rectangle, ellipse, line, arrow, with an optional fill); freehand ink; and drawn or
