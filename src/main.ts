@@ -60,6 +60,7 @@ import {
   DEFAULT_SHAPE_FILL,
 } from "./app/dock";
 import { markupSelection, type MarkupTargetPage } from "./annotations/markup";
+import { selectedTextRects } from "./annotations/selection";
 import type { Ink, MarkupStyle, Shape, ShapeKind } from "./model/document";
 import { screenToModel } from "./model/coords";
 import { icon, type IconName } from "./app/icons";
@@ -1729,14 +1730,7 @@ function applyMarkup(viewer: Viewer, style: MarkupStyle): void {
     return;
   }
   const range = activeMarkupRange(viewer);
-  const rects = range
-    ? Array.from(range.getClientRects()).map((r) => ({
-        left: r.left,
-        top: r.top,
-        right: r.right,
-        bottom: r.bottom,
-      }))
-    : [];
+  const rects = range ? selectedTextRects(range) : [];
   if (rects.length === 0) {
     notify(viewer, "Select some text first, then choose a markup.", "info");
     return;

@@ -544,6 +544,51 @@ describe("hexToRgb", () => {
     expect(mark?.y).toBeLessThan(709);
   });
 
+  // A 12 x 120 (sideways) or 120 x 12 (upside down) line box at (72, 500).
+  it.each([
+    { textAngle: 90, style: "underline", centre: 84 }, // reads upwards: its foot is on the right
+    { textAngle: 270, style: "underline", centre: 72 }, // reads downwards: foot on the left
+    { textAngle: 90, style: "strikethrough", centre: 78 },
+    { textAngle: 270, style: "strikethrough", centre: 78 },
+  ] as const)("draws a $style along text turned $textAngle degrees", async (sample) => {
+    const model = addAnnotation(createModel(fixture("two-page.pdf")), {
+      kind: "markup",
+      page: 0,
+      style: sample.style,
+      color: "#0000ff",
+      quads: [
+        {
+          origin: userSpacePoint(72, 500),
+          width: 12,
+          height: 120,
+          textAngle: sample.textAngle,
+        },
+      ],
+    });
+    const mark = (await filledRects(await saveModel(model), 1)).find(
+      (r) => r.color?.toLowerCase() === "#0000ff",
+    )!;
+    expect(mark.width).toBeLessThan(3); // a vertical rule
+    expect(mark.height).toBeCloseTo(120, 0);
+    expect(mark.y).toBeCloseTo(500, 0);
+    expect(Math.abs(mark.x + mark.width / 2 - sample.centre)).toBeLessThan(1);
+  });
+
+  it("underlines upside-down text along its foot, the top of the quad", async () => {
+    const model = addAnnotation(createModel(fixture("two-page.pdf")), {
+      kind: "markup",
+      page: 0,
+      style: "underline",
+      color: "#0000ff",
+      quads: [{ origin: userSpacePoint(72, 500), width: 120, height: 12, textAngle: 180 }],
+    });
+    const mark = (await filledRects(await saveModel(model), 1)).find(
+      (r) => r.color?.toLowerCase() === "#0000ff",
+    )!;
+    expect(mark.width).toBeCloseTo(120, 0);
+    expect(mark.y + mark.height).toBeCloseTo(512, 0);
+  });
+
   it("draws one rectangle per quad for a multi-line selection", async () => {
     let model = createModel(fixture("two-page.pdf"));
     model = addAnnotation(model, {

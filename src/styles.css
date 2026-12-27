@@ -966,13 +966,35 @@ body.drag-over::after {
   opacity: 0.4;
 }
 
+/* A 2px rule along the side the text stands on (data-foot): text can run
+   sideways or upside down as displayed. */
 .overlay .markup-quad.markup-underline {
-  border-bottom: 2px solid var(--markup-color);
+  border: 0 solid var(--markup-color);
 }
 
-/* A 2px rule across the vertical middle of the line box. */
+.overlay .markup-quad.markup-underline[data-foot="bottom"] {
+  border-bottom-width: 2px;
+}
+
+.overlay .markup-quad.markup-underline[data-foot="top"] {
+  border-top-width: 2px;
+}
+
+.overlay .markup-quad.markup-underline[data-foot="left"] {
+  border-left-width: 2px;
+}
+
+.overlay .markup-quad.markup-underline[data-foot="right"] {
+  border-right-width: 2px;
+}
+
+/* A 2px rule along the middle of the line box. */
 .overlay .markup-quad.markup-strikethrough {
   background: linear-gradient(var(--markup-color), var(--markup-color)) center / 100% 2px no-repeat;
+}
+
+.overlay .markup-quad.markup-strikethrough:is([data-foot="left"], [data-foot="right"]) {
+  background-size: 2px 100%;
 }
 
 /* Subtle by default, prominent on hover/focus; always reachable by keyboard. */

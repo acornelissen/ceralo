@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Saving twice in quick succession could leave the older version on disk while
   Ceralo showed everything as saved. Saves now run one after another.
+- On rotated pages, text could not be selected where it was drawn, and search
+  matches, highlights, underlines and strikethroughs landed away from it. All of
+  them now follow the text.
+- Underlines and strikethroughs on sideways or upside-down text now run along
+  the text, both in the editor and in the saved file.
 
 ## [1.1.1] - 2026-12-27
 

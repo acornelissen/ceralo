@@ -1,5 +1,5 @@
 import type { Viewport } from "../model/coords";
-import type { Markup, MarkupStyle, PageGeometry } from "../model/document";
+import type { Markup, MarkupStyle, PageGeometry, TextAngle } from "../model/document";
 import { positionElement as position } from "../overlay/position";
 import { annotationScreenRect, type ScreenRect } from "./transform";
 
@@ -18,6 +18,12 @@ const STYLE_LABEL: Record<MarkupStyle, string> = {
   underline: "Underline",
   strikethrough: "Strikethrough",
 };
+
+/** The side of its box, as displayed, that a line of text stands on. */
+function footSide(textAngle: TextAngle, page: PageGeometry): string {
+  const clockwise = (((page.rotation - textAngle) % 360) + 360) % 360;
+  return { 0: "bottom", 90: "left", 180: "top", 270: "right" }[clockwise] ?? "bottom";
+}
 
 /** The union bounding box (screen px) of every quad's rect. */
 function unionRect(rects: readonly ScreenRect[]): ScreenRect {
@@ -53,9 +59,10 @@ export function buildMarkupControl(
   container.setAttribute("aria-label", `${STYLE_LABEL[markup.style]} annotation`);
   position(container, box);
 
-  for (const rect of rects) {
+  rects.forEach((rect, i) => {
     const quad = document.createElement("div");
     quad.className = `markup-quad markup-${markup.style}`;
+    quad.dataset.foot = footSide(markup.quads[i]?.textAngle ?? 0, page);
     quad.style.pointerEvents = "none";
     // Position relative to the container's top-left so the union box can move as one.
     position(quad, {
@@ -65,7 +72,7 @@ export function buildMarkupControl(
       height: rect.height,
     });
     container.appendChild(quad);
-  }
+  });
 
   const remove = document.createElement("button");
   remove.type = "button";

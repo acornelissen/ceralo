@@ -49,11 +49,16 @@ export interface SignatureStamp {
 /** The three text-markup styles, all anchored to a run of selected text. */
 export type MarkupStyle = "highlight" | "underline" | "strikethrough";
 
+/** A direction text runs in: degrees counterclockwise in user space. */
+export type TextAngle = 0 | 90 | 180 | 270;
+
 /** One rectangle of a markup, covering a single line of selected text. */
 export interface MarkupQuad {
-  readonly origin: UserSpacePoint; // bottom-left of the line box, user space
+  readonly origin: UserSpacePoint; // bottom-left corner in user space, whatever the text's angle
   readonly width: number;
   readonly height: number;
+  /** The way the marked text runs; 0 when absent. Rules are drawn along it. */
+  readonly textAngle?: TextAngle;
 }
 
 /**

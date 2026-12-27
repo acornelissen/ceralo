@@ -5,6 +5,7 @@ import {
   type MarkupQuad,
   type MarkupStyle,
   type PageGeometry,
+  type TextAngle,
 } from "../model/document";
 import { screenPoint, userSpacePoint } from "../model/geometry";
 
@@ -21,6 +22,11 @@ export interface ScreenRect {
   readonly top: number;
   readonly right: number;
   readonly bottom: number;
+}
+
+/** The rectangle of one run of text, and the way that text runs (0 when absent). */
+export interface TextRect extends ScreenRect {
+  readonly textAngle?: TextAngle;
 }
 
 /** The page overlay's top-left in the same screen space as the rects. */
@@ -48,7 +54,7 @@ export interface MarkupTargetPage {
  * Degenerate (zero-area) rects are dropped.
  */
 export function rectsToQuads(
-  rects: readonly ScreenRect[],
+  rects: readonly TextRect[],
   pageOffset: PageOffset,
   page: PageGeometry,
   viewport: Viewport,
@@ -72,7 +78,7 @@ export function rectsToQuads(
     if (width === 0 || height === 0) {
       continue;
     }
-    quads.push({ origin: userSpacePoint(x, y), width, height });
+    quads.push({ origin: userSpacePoint(x, y), width, height, textAngle: rect.textAngle ?? 0 });
   }
   return quads;
 }
@@ -86,7 +92,7 @@ export function createMarkupFromRects(
   model: DocumentModel,
   style: MarkupStyle,
   color: string,
-  rects: readonly ScreenRect[],
+  rects: readonly TextRect[],
   pageOffset: PageOffset,
   page: PageGeometry,
   viewport: Viewport,
@@ -115,7 +121,7 @@ export function markupSelection(
   model: DocumentModel,
   style: MarkupStyle,
   color: string,
-  rects: readonly ScreenRect[],
+  rects: readonly TextRect[],
   pages: readonly MarkupTargetPage[],
   viewport: Viewport,
 ): DocumentModel {

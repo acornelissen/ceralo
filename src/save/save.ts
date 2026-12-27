@@ -18,6 +18,7 @@ import {
 } from "pdf-lib";
 import type {
   Markup,
+  MarkupQuad,
   DocumentModel,
   FieldValue,
   Ink,
@@ -216,11 +217,30 @@ const MARKUP_RULE_FACTOR = 0.07;
 const MARKUP_RULE_MIN = 0.75;
 
 /**
+ * The rectangle, in user space, of a rule along a line of text, `offset` above
+ * the side the text stands on. That side is the quad's bottom only for level
+ * text; for text turned a quarter turn anticlockwise it is the right, and so on.
+ */
+function ruleBox(quad: MarkupQuad, offset: number, thickness: number) {
+  const { origin, width, height } = quad;
+  switch (quad.textAngle ?? 0) {
+    case 0:
+      return { x: origin.x, y: origin.y + offset, width, height: thickness };
+    case 90:
+      return { x: origin.x + width - offset - thickness, y: origin.y, width: thickness, height };
+    case 180:
+      return { x: origin.x, y: origin.y + height - offset - thickness, width, height: thickness };
+    case 270:
+      return { x: origin.x + offset, y: origin.y, width: thickness, height };
+  }
+}
+
+/**
  * Draw one text-markup annotation as page content, one rectangle per quad. A
  * highlight fills the whole line box and is composited with Multiply so the
  * underlying glyphs still read through it; an underline is a thin rule along the
- * quad's bottom and a strikethrough a thin rule across its middle. Quads are
- * already the line boxes' bottom-left in user space, so they map straight through.
+ * foot of the text and a strikethrough a thin rule along its middle. Quads are
+ * already line boxes in user space, so they map straight through.
  */
 function drawMarkup(page: PDFPage, markup: Markup): void {
   const { r, g, b } = hexToRgb(markup.color);
@@ -237,12 +257,11 @@ function drawMarkup(page: PDFPage, markup: Markup): void {
       });
       continue;
     }
-    const thickness = Math.max(MARKUP_RULE_MIN, quad.height * MARKUP_RULE_FACTOR);
-    const y =
-      markup.style === "underline"
-        ? quad.origin.y
-        : quad.origin.y + quad.height / 2 - thickness / 2;
-    page.drawRectangle({ x: quad.origin.x, y, width: quad.width, height: thickness, color });
+    const sideways = quad.textAngle === 90 || quad.textAngle === 270;
+    const lineHeight = sideways ? quad.width : quad.height;
+    const thickness = Math.max(MARKUP_RULE_MIN, lineHeight * MARKUP_RULE_FACTOR);
+    const offset = markup.style === "underline" ? 0 : lineHeight / 2 - thickness / 2;
+    page.drawRectangle({ ...ruleBox(quad, offset, thickness), color });
   }
 }
 

@@ -10,3 +10,25 @@
 .textLayer span::selection {
   background: rgba(47, 107, 216, 0.35) !important;
 }
+
+/* pdf.js lays the spans out for the unrotated page and leaves turning the layer
+   to its viewer's CSS, which we don't load. Without these rules the text of a
+   /Rotate page can't be selected where it is drawn. The layer then needs its own
+   unrotated size, which pdf.js sets inline using the two rounding variables. */
+.textLayer[data-main-rotation]:not([data-main-rotation="0"]) {
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  inset: 0 auto auto 0;
+}
+
+.textLayer[data-main-rotation="90"] {
+  transform: rotate(90deg) translateY(-100%);
+}
+
+.textLayer[data-main-rotation="180"] {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+
+.textLayer[data-main-rotation="270"] {
+  transform: rotate(270deg) translateX(-100%);
+}
