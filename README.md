@@ -25,8 +25,9 @@ for release history, and [KNOWN_ISSUES.md](KNOWN_ISSUES.md) for current limitati
 Claude Code wrote most of Ceralo's code, tests and docs. I decided what it should do and
 what to leave out. Automated tests run on every code change, and
 [KNOWN_ISSUES.md](KNOWN_ISSUES.md) lists what doesn't work yet. Commits are in my name,
-whoever did the typing. I own what's here. I don't let AI write a pile of slop and then
-forget about it: if something's wrong, it's mine to fix.
+whoever did the typing. Even though AI helped me create this, I tend to get quite
+attached to all my projects. This means I keep coming back, improving it, and if it's
+not good enough, I retire it.
 
 ## Screenshots
 
