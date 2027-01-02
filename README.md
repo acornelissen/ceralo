@@ -20,6 +20,14 @@ main remaining gap. See the build plan in the [beads](https://github.com/gastown
 tracker under `.beads/` (`bd ready` to list available work), the [changelog](CHANGELOG.md)
 for release history, and [KNOWN_ISSUES.md](KNOWN_ISSUES.md) for current limitations.
 
+## Made with AI
+
+Claude Code wrote most of Ceralo's code, tests and docs. I decided what it should do and
+what to leave out. Automated tests run on every code change, and
+[KNOWN_ISSUES.md](KNOWN_ISSUES.md) lists what doesn't work yet. Commits are in my name,
+whoever did the typing. I own what's here. I don't let AI write a pile of slop and then
+forget about it: if something's wrong, it's mine to fix.
+
 ## Screenshots
 
 Filling an AcroForm — text, checkbox, radio, dropdown and list fields — with the
